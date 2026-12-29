@@ -1,10 +1,37 @@
+"use client";
+
+import { useState } from "react";
+
+function Logo() {
+  return (
+    <span className="text-2xl font-semibold tracking-tight text-white">
+      ver
+      <span className="relative inline-block">
+        o
+        <span className="absolute left-1/2 top-full mt-0.5 h-[3px] w-3 -translate-x-1/2 rounded-full bg-emerald-400" />
+      </span>
+    </span>
+  );
+}
+
+const plans = {
+  mensal: [
+    { name: "Essencial", price: "R$ 99", note: "por mês" },
+    { name: "Pro", price: "R$ 129", note: "por mês", highlight: true },
+  ],
+  anual: [
+    { name: "Essencial", price: "R$ 990", note: "pague 10 e leve 12" },
+    { name: "Pro", price: "R$ 1.290", note: "pague 10 e leve 12", highlight: true },
+  ],
+};
+
 export default function Home() {
+  const [cycle, setCycle] = useState<"mensal" | "anual">("anual");
+
   return (
     <main className="min-h-screen bg-slate-950 text-white">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
-        <div className="text-2xl font-semibold tracking-tight">
-          vero<span className="text-emerald-400">.</span>
-        </div>
+        <Logo />
         <a
           href="#precos"
           className="rounded-full bg-emerald-400 px-4 py-2 text-sm font-medium text-slate-950"
@@ -60,24 +87,40 @@ export default function Home() {
 
       <section id="precos" className="mx-auto max-w-5xl px-6 py-16">
         <h2 className="text-center text-3xl font-semibold">Planos</h2>
-        <p className="mt-3 text-center text-slate-300">
-          Anual: pague 10 e leve 12.
-        </p>
+        <p className="mt-3 text-center text-slate-300">Pague 10 e leve 12 no plano anual.</p>
+
+        <div className="mx-auto mt-8 flex w-fit rounded-full border border-slate-700 p-1">
+          <button
+            onClick={() => setCycle("mensal")}
+            className={`rounded-full px-5 py-2 text-sm ${
+              cycle === "mensal" ? "bg-white text-slate-950" : "text-slate-300"
+            }`}
+          >
+            Mensal
+          </button>
+          <button
+            onClick={() => setCycle("anual")}
+            className={`rounded-full px-5 py-2 text-sm ${
+              cycle === "anual" ? "bg-emerald-400 text-slate-950" : "text-slate-300"
+            }`}
+          >
+            Anual
+          </button>
+        </div>
+
         <div className="mt-10 grid gap-6 md:grid-cols-2">
-          <div className="rounded-2xl border border-slate-800 bg-slate-900 p-8">
-            <h3 className="text-xl font-medium">Essencial</h3>
-            <p className="mt-4 text-4xl font-semibold">
-              R$ 99<span className="text-base font-normal text-slate-400">/mês</span>
-            </p>
-            <p className="mt-2 text-sm text-slate-400">ou R$ 990 no anual</p>
-          </div>
-          <div className="rounded-2xl border border-emerald-400 bg-slate-900 p-8">
-            <h3 className="text-xl font-medium">Pro</h3>
-            <p className="mt-4 text-4xl font-semibold">
-              R$ 129<span className="text-base font-normal text-slate-400">/mês</span>
-            </p>
-            <p className="mt-2 text-sm text-slate-400">ou R$ 1.290 no anual</p>
-          </div>
+          {plans[cycle].map((plan) => (
+            <div
+              key={plan.name}
+              className={`rounded-2xl bg-slate-900 p-8 ${
+                plan.highlight ? "border border-emerald-400" : "border border-slate-800"
+              }`}
+            >
+              <h3 className="text-xl font-medium">{plan.name}</h3>
+              <p className="mt-4 text-4xl font-semibold">{plan.price}</p>
+              <p className="mt-2 text-sm text-slate-400">{plan.note}</p>
+            </div>
+          ))}
         </div>
       </section>
     </main>
