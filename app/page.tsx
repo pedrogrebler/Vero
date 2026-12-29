@@ -74,7 +74,7 @@ export default function Home() {
         </p>
         <div className="mt-10 flex flex-wrap justify-center gap-4">
           <a
-            href="#precos"
+            href="/entrar"
             className="rounded-full bg-emerald-400 px-6 py-3 font-medium text-slate-950"
           >
             Começar agora
