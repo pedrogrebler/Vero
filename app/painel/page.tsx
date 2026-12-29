@@ -25,6 +25,24 @@ type Projection = {
   balance: number;
 };
 
+function cashReading(accounts: Account[], projection: Projection[]) {
+  const cashNow = accounts
+    .filter((account) => account.type === "BANK")
+    .reduce((sum, account) => sum + account.balance, 0);
+  const inSevenDays = projection.find((item) => item.days === 7);
+  if (!inSevenDays) return "";
+
+  const daily = (inSevenDays.balance - cashNow) / 7;
+  const value = Math.abs(daily).toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  });
+
+  if (daily > 1) return `Seu caixa de teste sobe cerca de ${value} por dia.`;
+  if (daily < -1) return `Seu caixa de teste cai cerca de ${value} por dia.`;
+  return "Seu caixa de teste está estável.";
+}
+
 export default function Painel() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -110,6 +128,7 @@ export default function Painel() {
   }
 
   const total = accounts.reduce((sum, account) => sum + account.balance, 0);
+  const reading = cashReading(accounts, projection);
 
   return (
     <main className="min-h-screen bg-slate-950 px-6 py-10 text-white">
@@ -159,6 +178,7 @@ export default function Painel() {
             <p className="mt-2 text-sm text-slate-400">
               Se o ritmo recente da conta corrente continuar. O cartão não entra nesta conta.
             </p>
+            {reading ? <p className="mt-3 text-emerald-300">{reading}</p> : null}
             <div className="mt-4 grid gap-3 sm:grid-cols-3">
               {projection.map((item) => (
                 <div key={item.days} className="rounded-2xl border border-slate-800 px-4 py-3">
