@@ -12,37 +12,76 @@ type Account = {
   type: string;
 };
 
+type Movement = {
+  id: string;
+  description: string;
+  amount: number;
+  date: string;
+  accountName: string;
+};
+
 export default function Painel() {
   const router = useRouter();
   const [email, setEmail] = useState("");
+  const [userId, setUserId] = useState("");
   const [connectToken, setConnectToken] = useState("");
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [movements, setMovements] = useState<Movement[]>([]);
   const [error, setError] = useState("");
 
-  async function loadAccounts(itemId: string) {
-    const response = await fetch(`/api/pluggy/accounts?itemId=${itemId}`);
+  async function saveConnection(currentUserId: string, itemId: string) {
+    const supabase = createClient();
+    const { error: saveError } = await supabase.from("bank_connections").upsert(
+      { user_id: currentUserId, item_id: itemId },
+      { onConflict: "user_id,item_id" }
+    );
+    if (saveError) {
+      setError(saveError.message);
+    }
+  }
+
+  async function loadBank(itemId: string) {
+    const response = await fetch(`/api/pluggy/transactions?itemId=${itemId}`);
     const data = await response.json();
     if (!response.ok) {
-      setError(data.error ?? "Não foi possível ler o saldo.");
+      setError(data.error ?? "Não foi possível ler o banco.");
       return;
     }
-    setAccounts(data.results ?? []);
+    setAccounts(data.accounts ?? []);
+    setMovements(data.transactions ?? []);
   }
 
   useEffect(() => {
     const supabase = createClient();
-    supabase.auth.getUser().then(({ data }) => {
+    supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) {
         router.push("/entrar");
         return;
       }
       setEmail(data.user.email ?? "");
-    });
+      setUserId(data.user.id);
 
-    const savedItemId = localStorage.getItem("vero_item_id");
-    if (savedItemId) {
-      loadAccounts(savedItemId);
-    }
+      const { data: rows, error: readError } = await supabase
+        .from("bank_connections")
+        .select("item_id")
+        .eq("user_id", data.user.id)
+        .order("created_at", { ascending: false })
+        .limit(1);
+
+      if (readError) {
+        setError(readError.message);
+        return;
+      }
+
+      const itemId = rows?.[0]?.item_id ?? localStorage.getItem("vero_item_id");
+      if (itemId) {
+        localStorage.setItem("vero_item_id", itemId);
+        if (!rows?.[0]?.item_id) {
+          await saveConnection(data.user.id, itemId);
+        }
+        await loadBank(itemId);
+      }
+    });
   }, [router]);
 
   async function connectBank() {
@@ -82,7 +121,7 @@ export default function Painel() {
             : "Seu caixa ainda não está conectado."}
         </h1>
         <p className="mt-4 text-slate-300">
-          Este saldo vem de um banco de teste. Nenhum banco real foi acessado.
+          Este saldo vem de um banco de teste e fica salvo na sua conta.
         </p>
 
         <button
@@ -106,6 +145,27 @@ export default function Painel() {
             </div>
           ))}
         </div>
+
+        {movements.length > 0 ? (
+          <div className="mt-8">
+            <h2 className="text-lg font-medium">Últimas movimentações</h2>
+            <div className="mt-4 space-y-3">
+              {movements.map((movement) => (
+                <div key={movement.id} className="flex items-center justify-between gap-4 text-sm">
+                  <div>
+                    <p>{movement.description}</p>
+                    <p className="text-slate-400">
+                      {new Date(movement.date).toLocaleDateString("pt-BR")} · {movement.accountName}
+                    </p>
+                  </div>
+                  <p className={movement.amount < 0 ? "text-red-300" : "text-emerald-300"}>
+                    {movement.amount.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
       </section>
 
       {connectToken ? (
@@ -115,7 +175,10 @@ export default function Painel() {
           onSuccess={({ item }) => {
             localStorage.setItem("vero_item_id", item.id);
             setConnectToken("");
-            loadAccounts(item.id);
+            if (userId) {
+              saveConnection(userId, item.id);
+            }
+            loadBank(item.id);
           }}
           onClose={() => setConnectToken("")}
         />
