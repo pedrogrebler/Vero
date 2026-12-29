@@ -25,6 +25,25 @@ const plans = {
   ],
 };
 
+const faqs = [
+  [
+    "O Vero substitui meu ERP?",
+    "Não. O Vero complementa seu ERP. O ERP continua cuidando de notas, estoque e contas. O Vero mostra o caixa real, vindo direto do banco, sem você digitar nada.",
+  ],
+  [
+    "Preciso lançar contas a pagar e a receber?",
+    "Não. Os números vêm da conta bancária pela Open Finance. Não depende de preenchimento nem de estimativa.",
+  ],
+  [
+    "De onde vêm os dados?",
+    "Direto do banco, com a sua autorização. Sem planilha, sem digitação e sem risco de número manipulado.",
+  ],
+  [
+    "O que eu vejo no produto?",
+    "O caixa de agora, a projeção das próximas 13 semanas e alertas no WhatsApp quando o caixa apertar.",
+  ],
+];
+
 export default function Home() {
   const [cycle, setCycle] = useState<"mensal" | "anual">("anual");
 
@@ -53,7 +72,7 @@ export default function Home() {
           O Vero complementa seu ERP de forma automática. Os números vêm do
           banco, sem intervenção humana e sem erro de digitação.
         </p>
-        <div className="mt-10 flex justify-center gap-4">
+        <div className="mt-10 flex flex-wrap justify-center gap-4">
           <a
             href="#precos"
             className="rounded-full bg-emerald-400 px-6 py-3 font-medium text-slate-950"
@@ -85,9 +104,26 @@ export default function Home() {
         </div>
       </section>
 
+            <section className="mx-auto max-w-5xl px-6 py-16">
+        <div className="rounded-3xl border border-emerald-400/40 bg-slate-900 px-8 py-12 text-center">
+          <p className="text-sm uppercase tracking-widest text-emerald-400">
+            Open Finance de verdade
+          </p>
+          <h2 className="mt-4 text-3xl font-semibold md:text-4xl">
+            Análise de fluxo de caixa em tempo real
+          </h2>
+          <p className="mx-auto mt-6 max-w-2xl text-lg text-slate-300">
+            Os números vêm direto do banco. Não depende de preenchimento ou
+            estimativas. Sem risco de autoengano ou erros de digitação.
+          </p>
+        </div>
+      </section>
+
       <section id="precos" className="mx-auto max-w-5xl px-6 py-16">
         <h2 className="text-center text-3xl font-semibold">Planos</h2>
-        <p className="mt-3 text-center text-slate-300">Pague 10 e leve 12 no plano anual.</p>
+        <p className="mt-3 text-center text-slate-300">
+          Pague 10 e leve 12 no plano anual.
+        </p>
 
         <div className="mx-auto mt-8 flex w-fit rounded-full border border-slate-700 p-1">
           <button
@@ -113,7 +149,9 @@ export default function Home() {
             <div
               key={plan.name}
               className={`rounded-2xl bg-slate-900 p-8 ${
-                plan.highlight ? "border border-emerald-400" : "border border-slate-800"
+                plan.highlight
+                  ? "border border-emerald-400"
+                  : "border border-slate-800"
               }`}
             >
               <h3 className="text-xl font-medium">{plan.name}</h3>
@@ -123,6 +161,27 @@ export default function Home() {
           ))}
         </div>
       </section>
+
+      <section className="mx-auto max-w-3xl px-6 py-16">
+        <h2 className="text-center text-3xl font-semibold">Perguntas frequentes</h2>
+        <div className="mt-10 space-y-4">
+          {faqs.map(([question, answer]) => (
+            <div key={question} className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+              <h3 className="text-lg font-medium">{question}</h3>
+              <p className="mt-3 text-slate-300">{answer}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <footer className="border-t border-slate-800 px-6 py-10">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 md:flex-row md:items-center">
+          <Logo />
+          <p className="text-sm text-slate-400">
+            Vero complementa seu ERP. Clareza de caixa, direto do banco.
+          </p>
+        </div>
+      </footer>
     </main>
   );
 }
