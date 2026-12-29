@@ -20,6 +20,11 @@ type Movement = {
   accountName: string;
 };
 
+type Projection = {
+  days: number;
+  balance: number;
+};
+
 export default function Painel() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -27,6 +32,7 @@ export default function Painel() {
   const [connectToken, setConnectToken] = useState("");
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [movements, setMovements] = useState<Movement[]>([]);
+  const [projection, setProjection] = useState<Projection[]>([]);
   const [error, setError] = useState("");
 
   async function saveConnection(currentUserId: string, itemId: string) {
@@ -49,6 +55,7 @@ export default function Painel() {
     }
     setAccounts(data.accounts ?? []);
     setMovements(data.transactions ?? []);
+    setProjection(data.projection ?? []);
   }
 
   useEffect(() => {
@@ -145,6 +152,25 @@ export default function Painel() {
             </div>
           ))}
         </div>
+
+        {projection.length > 0 ? (
+          <div className="mt-8">
+            <h2 className="text-lg font-medium">Projeção de caixa</h2>
+            <p className="mt-2 text-sm text-slate-400">
+              Se o ritmo recente da conta corrente continuar. O cartão não entra nesta conta.
+            </p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              {projection.map((item) => (
+                <div key={item.days} className="rounded-2xl border border-slate-800 px-4 py-3">
+                  <p className="text-sm text-slate-400">Em {item.days} dias</p>
+                  <p className="mt-1 text-lg">
+                    {item.balance.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
 
         {movements.length > 0 ? (
           <div className="mt-8">

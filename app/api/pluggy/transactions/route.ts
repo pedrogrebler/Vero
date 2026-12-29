@@ -68,6 +68,7 @@ export async function GET(request: NextRequest) {
           description: transaction.description,
           date: transaction.date,
           accountName: account.name,
+          accountType: account.type,
           amount: transaction.type === "DEBIT" ? -absolute : absolute,
         });
       }
@@ -75,9 +76,31 @@ export async function GET(request: NextRequest) {
 
     transactions.sort((a, b) => b.date.localeCompare(a.date));
 
+    const bankTransactions = transactions.filter((item) => item.accountType === "BANK");
+    const cashNow = accounts
+      .filter((account) => account.type === "BANK")
+      .reduce((sum, account) => sum + account.balance, 0);
+
+    let daily = 0;
+    if (bankTransactions.length > 1) {
+      const times = bankTransactions.map((item) => new Date(item.date).getTime());
+      const spanDays = Math.max(
+        1,
+        Math.round((Math.max(...times) - Math.min(...times)) / 86400000)
+      );
+      const net = bankTransactions.reduce((sum, item) => sum + item.amount, 0);
+      daily = net / spanDays;
+    }
+
+    const projection = [7, 14, 30].map((days) => ({
+      days,
+      balance: cashNow + daily * days,
+    }));
+
     return NextResponse.json({
       accounts,
       transactions: transactions.slice(0, 12),
+      projection,
     });
   } catch {
     return NextResponse.json({ error: "Falha ao autenticar na Pluggy" }, { status: 500 });
