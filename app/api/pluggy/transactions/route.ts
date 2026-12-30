@@ -58,6 +58,7 @@ export async function GET(request: NextRequest) {
       ? String(itemData.lastUpdatedAt ?? new Date().toISOString())
       : new Date().toISOString();
     const autoIncludedInBalance = AUTO_INCLUDED.has(Number(itemData.connector?.id));
+    const bankName = String(itemData.connector?.name ?? "Banco");
 
     const accountsResponse = await fetch(
       `https://api.pluggy.ai/accounts?itemId=${itemId}`,
@@ -155,6 +156,7 @@ export async function GET(request: NextRequest) {
       projection,
       itemStatus,
       updatedAt,
+      bankName,
     });
   } catch {
     return NextResponse.json({ error: "Falha ao autenticar na Pluggy" }, { status: 500 });
