@@ -16,6 +16,7 @@ type Account = {
   balance: number;
   type: string;
   subtype?: string;
+  number?: string;
   automaticInvestment?: number | null;
   autoIncludedInBalance?: boolean;
   bankName?: string;
@@ -30,20 +31,13 @@ type Movement = {
   accountName: string;
   accountType?: string;
   accountSubtype?: string;
+  accountNumber?: string;
   bankName?: string;
   itemId?: string;
 };
 
-type Projection = {
-  days: number;
-  balance: number;
-};
-
-type BankOption = {
-  itemId: string;
-  name: string;
-  status: string;
-};
+type Projection = { days: number; balance: number };
+type BankOption = { itemId: string; name: string; status: string };
 
 function money(value: number) {
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -51,6 +45,10 @@ function money(value: number) {
 
 function isChecking(account: Account) {
   return account.type === "BANK" && account.subtype !== "SAVINGS_ACCOUNT";
+}
+
+function place(bankName?: string, number?: string) {
+  return [bankName, number].filter(Boolean).join(" · ");
 }
 
 function buildProjection(checking: Account[], list: Movement[]): Projection[] {
@@ -62,17 +60,11 @@ function buildProjection(checking: Account[], list: Movement[]): Projection[] {
   let daily = 0;
   if (bankMovements.length > 1) {
     const times = bankMovements.map((item) => new Date(item.date).getTime());
-    const spanDays = Math.max(
-      1,
-      Math.round((Math.max(...times) - Math.min(...times)) / 86400000)
-    );
+    const spanDays = Math.max(1, Math.round((Math.max(...times) - Math.min(...times)) / 86400000));
     const net = bankMovements.reduce((sum, item) => sum + item.amount, 0);
     daily = net / spanDays;
   }
-  return [7, 14, 30].map((days) => ({
-    days,
-    balance: cashNow + daily * days,
-  }));
+  return [7, 14, 30].map((days) => ({ days, balance: cashNow + daily * days }));
 }
 
 function cashReading(checking: Account[], nextProjection: Projection[]) {
@@ -111,6 +103,7 @@ export default function Painel() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [userId, setUserId] = useState("");
+  const [plan, setPlan] = useState<"essencial" | "pro">("essencial");
   const [itemIds, setItemIds] = useState<string[]>([]);
   const [banks, setBanks] = useState<BankOption[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
@@ -123,6 +116,10 @@ export default function Painel() {
   const [error, setError] = useState("");
   const [savedCash, setSavedCash] = useState<number | null>(null);
 
+  const limit = plan === "pro" ? 3 : 1;
+  const includedIds = itemIds.slice(0, limit);
+  const visibleBanks = banks.filter((bank) => includedIds.includes(bank.itemId));
+
   async function saveConnection(currentUserId: string, nextItemId: string) {
     const supabase = createClient();
     const { error: saveError } = await supabase.from("bank_connections").upsert(
@@ -132,12 +129,7 @@ export default function Painel() {
     if (saveError) setError(saveError.message);
   }
 
-  async function saveSnapshot(
-    currentUserId: string,
-    nextItemId: string,
-    nextAccounts: Account[],
-    status: string
-  ) {
+  async function saveSnapshot(currentUserId: string, nextItemId: string, nextAccounts: Account[], status: string) {
     const cash = nextAccounts.filter(isChecking).reduce((sum, account) => sum + account.balance, 0);
     const cards = nextAccounts.filter((account) => account.type === "CREDIT");
     const card = cards.reduce((sum, account) => sum + Math.abs(account.balance), 0);
@@ -174,22 +166,10 @@ export default function Painel() {
       const status = String(data.itemStatus ?? "");
       nextBanks.push({ itemId: id, name: bankName, status });
       if (data.updatedAt && String(data.updatedAt) > newest) newest = String(data.updatedAt);
-      const accountsForItem = (data.accounts ?? []).map((account: Account) => ({
-        ...account,
-        bankName,
-        itemId: id,
-      }));
+      const accountsForItem = (data.accounts ?? []).map((account: Account) => ({ ...account, bankName, itemId: id }));
       nextAccounts.push(...accountsForItem);
-      nextMovements.push(
-        ...(data.transactions ?? []).map((movement: Movement) => ({
-          ...movement,
-          bankName,
-          itemId: id,
-        }))
-      );
-      if (shouldSave && currentUserId) {
-        await saveSnapshot(currentUserId, id, accountsForItem, status);
-      }
+      nextMovements.push(...(data.transactions ?? []).map((movement: Movement) => ({ ...movement, bankName, itemId: id })));
+      if (shouldSave && currentUserId) await saveSnapshot(currentUserId, id, accountsForItem, status);
     }
 
     if (nextAccounts.length === 0 && problems.length > 0) {
@@ -199,8 +179,9 @@ export default function Painel() {
 
     nextMovements.sort((a, b) => b.date.localeCompare(a.date));
     const labeled = labelBanks(nextBanks);
-    setAccounts(nextAccounts);
-    setMovements(nextMovements);
+    const nameByItem = new Map(labeled.map((bank) => [bank.itemId, bank.name]));
+    setAccounts(nextAccounts.map((account) => ({ ...account, bankName: nameByItem.get(account.itemId ?? "") ?? account.bankName })));
+    setMovements(nextMovements.map((movement) => ({ ...movement, bankName: nameByItem.get(movement.itemId ?? "") ?? movement.bankName })));
     setBanks(labeled);
     setUpdatedAt(newest);
     setError(problems.join(" "));
@@ -222,6 +203,7 @@ export default function Painel() {
       }
       setEmail(data.user.email ?? "");
       setUserId(data.user.id);
+      setPlan(data.user.user_metadata?.plan === "pro" ? "pro" : "essencial");
 
       const { data: snaps } = await supabase
         .from("cash_snapshots")
@@ -244,12 +226,10 @@ export default function Painel() {
         .select("item_id")
         .eq("user_id", data.user.id)
         .order("created_at", { ascending: true });
-
       if (readError) {
         setError(readError.message);
         return;
       }
-
       let ids = (rows ?? []).map((row) => row.item_id).filter(Boolean);
       if (ids.length === 0) {
         const old = localStorage.getItem("vero_item_id");
@@ -264,13 +244,15 @@ export default function Painel() {
 
   useEffect(() => {
     if (itemIds.length === 0) return;
-    const timer = window.setInterval(() => {
-      loadBanks(itemIds);
-    }, 5 * 60 * 1000);
+    const timer = window.setInterval(() => loadBanks(itemIds), 5 * 60 * 1000);
     return () => window.clearInterval(timer);
   }, [itemIds]);
 
   async function connectBank() {
+    if (itemIds.length >= limit) {
+      setError(plan === "pro" ? "O Pro permite até 3 bancos. Desconecte um para conectar outro." : "O Essencial permite 1 banco. Desconecte o atual ou mude para o Pro.");
+      return;
+    }
     setError("");
     const response = await fetch("/api/pluggy/connect-token", { method: "POST" });
     const data = await response.json();
@@ -289,186 +271,144 @@ export default function Painel() {
   }
 
   function toggleBank(id: string) {
-    setSelected((current) =>
-      current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
-    );
+    if (!includedIds.includes(id)) return;
+    setSelected((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
   }
 
-  const visibleAccounts =
-    banks.length === 0 ? accounts : accounts.filter((account) => selected.includes(account.itemId ?? ""));
-  const visibleMovements =
-    banks.length === 0 ? movements : movements.filter((movement) => selected.includes(movement.itemId ?? ""));
+  async function removeBank(id: string) {
+    const bank = banks.find((item) => item.itemId === id);
+    const ok = window.confirm(`Desconectar ${bank?.name ?? "este banco"}? Ele sai da soma e será preciso conectar de novo.`);
+    if (!ok || !userId) return;
+    const supabase = createClient();
+    const { error: deleteError } = await supabase.from("bank_connections").delete().eq("user_id", userId).eq("item_id", id);
+    if (deleteError) {
+      setError(deleteError.message);
+      return;
+    }
+    await supabase.from("cash_snapshots").delete().eq("user_id", userId).eq("item_id", id);
+    const next = itemIds.filter((item) => item !== id);
+    setItemIds(next);
+    setBanks((current) => current.filter((item) => item.itemId !== id));
+    setSelected((current) => current.filter((item) => item !== id));
+    setAccounts((current) => current.filter((account) => account.itemId !== id));
+    setMovements((current) => current.filter((movement) => movement.itemId !== id));
+    if (next.length === 0) {
+      localStorage.removeItem("vero_item_id");
+      setSavedCash(null);
+      setSavedAt("");
+    } else {
+      localStorage.setItem("vero_item_id", next[next.length - 1]);
+    }
+  }
+
+  const visibleAccounts = accounts.filter((account) => includedIds.includes(account.itemId ?? "") && selected.includes(account.itemId ?? ""));
+  const visibleMovements = movements.filter((movement) => includedIds.includes(movement.itemId ?? "") && selected.includes(movement.itemId ?? ""));
   const cashAccounts = visibleAccounts.filter(isChecking);
   const savingsAccounts = visibleAccounts.filter((account) => account.subtype === "SAVINGS_ACCOUNT");
-  const automaticAccounts = visibleAccounts.filter(
-    (account) => account.automaticInvestment !== null && account.automaticInvestment !== undefined
-  );
+  const automaticAccounts = visibleAccounts.filter((account) => account.automaticInvestment !== null && account.automaticInvestment !== undefined);
   const cardAccounts = visibleAccounts.filter((account) => account.type === "CREDIT");
   const cashTotal = cashAccounts.reduce((sum, account) => sum + account.balance, 0);
   const projection = buildProjection(cashAccounts, visibleMovements);
   const reading = cashReading(cashAccounts, projection);
   const listed = shown === "todas" ? visibleMovements : visibleMovements.slice(0, shown);
+  const allOn = includedIds.length > 0 && includedIds.every((id) => selected.includes(id));
 
   return (
     <main className="min-h-screen bg-[#f6f5f1] px-6 py-10 text-[#14201a]">
       <div className="mx-auto flex max-w-5xl items-center justify-between">
         <p className="text-sm text-neutral-500">{email}</p>
-        <button onClick={logout} className="text-sm text-neutral-500">
-          Sair
-        </button>
+        <button onClick={logout} className="text-sm text-neutral-500">Sair</button>
       </div>
 
       <section className="mx-auto mt-16 max-w-3xl rounded-3xl border border-black/5 bg-white p-10">
         <p className="text-sm font-medium uppercase tracking-widest text-emerald-700">Caixa</p>
         <h1 className="mt-3 text-4xl font-semibold tracking-tight">
-          {cashAccounts.length > 0
-            ? money(cashTotal)
-            : banks.length > 0 && selected.length === 0
-              ? "Selecione ao menos um banco."
-              : savedCash !== null
-                ? money(savedCash)
-                : "Seu caixa ainda não está conectado."}
+          {cashAccounts.length > 0 ? money(cashTotal) : banks.length > 0 && selected.length === 0 ? "Selecione ao menos um banco." : savedCash !== null ? money(savedCash) : "Seu caixa ainda não está conectado."}
         </h1>
         <p className="mt-4 text-neutral-500">
-          Este saldo soma as contas correntes dos bancos marcados. Poupança, aplicação automática e cartão ficam à parte e não entram na projeção.
+          Este saldo soma as contas correntes dos bancos marcados, dentro do limite do plano. Poupança, aplicação automática e cartão ficam à parte.
         </p>
-        {banks.length > 0 ? (
+        <p className="mt-4 text-sm text-neutral-500">
+          {plan === "pro" ? "Plano Pro · até 3 bancos" : "Plano Essencial · 1 banco"}
+        </p>
+
+        {visibleBanks.length > 0 ? (
           <div className="mt-6 flex flex-wrap gap-2 text-sm">
-            <button
-              type="button"
-              onClick={() => setSelected(banks.map((bank) => bank.itemId))}
-              className={`rounded-full px-3 py-1 ${
-                selected.length === banks.length
-                  ? "bg-emerald-400 text-[#14201a]"
-                  : "bg-[#f6f5f1] text-neutral-500"
-              }`}
-            >
-              Todos
-            </button>
-            {banks.map((bank) => (
-              <button
-                key={bank.itemId}
-                type="button"
-                onClick={() => toggleBank(bank.itemId)}
-                className={`rounded-full px-3 py-1 ${
-                  selected.includes(bank.itemId)
-                    ? "bg-emerald-400 text-[#14201a]"
-                    : "bg-[#f6f5f1] text-neutral-500"
-                }`}
-              >
-                {bank.name}
-              </button>
+            <button type="button" onClick={() => setSelected(includedIds)} className={`rounded-full px-3 py-1 ${allOn ? "bg-emerald-400 text-[#14201a]" : "bg-[#f6f5f1] text-neutral-500"}`}>Todos</button>
+            {visibleBanks.map((bank) => (
+              <button key={bank.itemId} type="button" onClick={() => toggleBank(bank.itemId)} className={`rounded-full px-3 py-1 ${selected.includes(bank.itemId) ? "bg-emerald-400 text-[#14201a]" : "bg-[#f6f5f1] text-neutral-500"}`}>{bank.name}</button>
             ))}
           </div>
         ) : null}
-        {updatedAt ? (
-          <p className="mt-4 text-sm text-neutral-500">
-            Atualizado em {new Date(updatedAt).toLocaleString("pt-BR")}. A página confere o banco a cada 5 minutos.
-          </p>
-        ) : null}
-        {savedAt ? (
-          <p className="mt-1 text-sm text-neutral-500">
-            Leitura gravada em {new Date(savedAt).toLocaleString("pt-BR")}. Com o site fechado, uma nova leitura é gravada todo dia às 8h.
-          </p>
+
+        {visibleBanks.length > 0 ? (
+          <div className="mt-3 text-xs text-neutral-500">
+            <p>Clique no nome para mostrar ou esconder, sem apagar a conexão.</p>
+            <div className="mt-1 flex flex-wrap gap-3">
+              {visibleBanks.map((bank) => (
+                <button key={`remove-${bank.itemId}`} type="button" onClick={() => removeBank(bank.itemId)} className="underline">Desconectar {bank.name}</button>
+              ))}
+            </div>
+          </div>
         ) : null}
 
         <div className="mt-8 flex flex-wrap gap-3">
-          <button
-            onClick={connectBank}
-            className="rounded-full bg-emerald-400 px-6 py-3 font-medium text-[#14201a]"
-          >
-            Conectar banco de teste
+          <button onClick={connectBank} disabled={itemIds.length >= limit} className="rounded-full bg-emerald-400 px-6 py-3 font-medium text-[#14201a] disabled:opacity-50">
+            {itemIds.length >= limit ? "Limite do plano atingido" : "Conectar banco de teste"}
           </button>
           {itemIds.length > 0 ? (
-            <button
-              onClick={() => loadBanks(itemIds, userId, true)}
-              className="rounded-full border border-black/10 px-6 py-3 font-medium"
-            >
-              Atualizar
-            </button>
+            <button onClick={() => loadBanks(itemIds, userId, true)} className="rounded-full border border-black/10 px-6 py-3 font-medium">Atualizar</button>
           ) : null}
         </div>
-        {banks.map((bank) => {
+        {visibleBanks.map((bank) => {
           const text = bankWarning(bank.status);
-          return text ? (
-            <p key={bank.itemId} className="mt-4 text-sm text-amber-700">
-              {bank.name}: {text}
-            </p>
-          ) : null;
+          return text ? <p key={bank.itemId} className="mt-4 text-sm text-amber-700">{bank.name}: {text}</p> : null;
         })}
         {error ? <p className="mt-4 text-sm text-red-600">{error}</p> : null}
-        {error && savedCash !== null && cashAccounts.length === 0 ? (
-          <p className="mt-2 text-sm text-amber-700">
-            O banco não respondeu. O valor acima é a última leitura gravada.
-          </p>
-        ) : null}
 
         <div className="mt-8 space-y-3">
           {cashAccounts.map((account) => (
-            <div
-              key={account.id}
-              className="flex items-center justify-between rounded-2xl border border-black/5 px-4 py-3"
-            >
+            <div key={account.id} className="flex items-center justify-between rounded-2xl border border-black/5 px-4 py-3">
               <div>
                 <p>{account.name}</p>
-                <p className="text-sm text-neutral-500">{account.bankName} · Conta corrente</p>
+                <p className="text-sm text-neutral-500">{place(account.bankName, account.number)} · Conta corrente</p>
               </div>
               <p>{money(account.balance)}</p>
             </div>
           ))}
-          {savingsAccounts.length > 0 ? (
-            savingsAccounts.map((account) => (
-              <div
-                key={account.id}
-                className="flex items-center justify-between rounded-2xl border border-black/5 px-4 py-3"
-              >
-                <div>
-                  <p>{account.name}</p>
-                  <p className="text-sm text-neutral-500">
-                    {account.bankName} · Poupança. Não entra no caixa nem na projeção.
-                  </p>
-                </div>
-                <p>{money(account.balance)}</p>
+          {savingsAccounts.length > 0 ? savingsAccounts.map((account) => (
+            <div key={account.id} className="flex items-center justify-between rounded-2xl border border-black/5 px-4 py-3">
+              <div>
+                <p>{account.name}</p>
+                <p className="text-sm text-neutral-500">{place(account.bankName, account.number)} · Poupança. Não entra no caixa nem na projeção.</p>
               </div>
-            ))
-          ) : (
+              <p>{money(account.balance)}</p>
+            </div>
+          )) : (
             <div className="rounded-2xl border border-black/5 px-4 py-3">
               <p>Poupança</p>
               <p className="text-sm text-neutral-500">Não veio nos bancos marcados.</p>
             </div>
           )}
-          {automaticAccounts.length > 0 ? (
-            automaticAccounts.map((account) => (
-              <div
-                key={`${account.id}-auto`}
-                className="flex items-center justify-between rounded-2xl border border-black/5 px-4 py-3"
-              >
-                <div>
-                  <p>{account.name}</p>
-                  <p className="text-sm text-neutral-500">
-                    {account.bankName} ·{" "}
-                    {account.autoIncludedInBalance
-                      ? "Aplicação automática. Já está dentro do saldo da conta. Não some de novo."
-                      : "Aplicação automática. Não entra no saldo da conta nem na projeção."}
-                  </p>
-                </div>
-                <p>{money(account.automaticInvestment ?? 0)}</p>
+          {automaticAccounts.length > 0 ? automaticAccounts.map((account) => (
+            <div key={`${account.id}-auto`} className="flex items-center justify-between rounded-2xl border border-black/5 px-4 py-3">
+              <div>
+                <p>{account.name}</p>
+                <p className="text-sm text-neutral-500">{place(account.bankName, account.number)} · {account.autoIncludedInBalance ? "Aplicação automática. Já está dentro do saldo da conta. Não some de novo." : "Aplicação automática. Não entra no saldo da conta nem na projeção."}</p>
               </div>
-            ))
-          ) : (
+              <p>{money(account.automaticInvestment ?? 0)}</p>
+            </div>
+          )) : (
             <div className="rounded-2xl border border-black/5 px-4 py-3">
               <p>Aplicação automática</p>
               <p className="text-sm text-neutral-500">Não veio nos bancos marcados.</p>
             </div>
           )}
           {cardAccounts.map((account) => (
-            <div
-              key={account.id}
-              className="flex items-center justify-between rounded-2xl border border-black/5 px-4 py-3"
-            >
+            <div key={account.id} className="flex items-center justify-between rounded-2xl border border-black/5 px-4 py-3">
               <div>
                 <p>{account.name}</p>
-                <p className="text-sm text-neutral-500">{account.bankName} · Fatura em aberto</p>
+                <p className="text-sm text-neutral-500">{place(account.bankName, account.number)} · Fatura em aberto</p>
               </div>
               <p className="text-red-600">{money(Math.abs(account.balance))}</p>
             </div>
@@ -478,9 +418,7 @@ export default function Painel() {
         {projection.length > 0 ? (
           <div className="mt-8">
             <h2 className="text-lg font-medium">Projeção de caixa</h2>
-            <p className="mt-2 text-sm text-neutral-500">
-              Se o ritmo recente das contas correntes marcadas continuar. Cartão, poupança e aplicação automática não entram.
-            </p>
+            <p className="mt-2 text-sm text-neutral-500">Se o ritmo recente das contas correntes marcadas continuar.</p>
             {reading ? <p className="mt-3 text-emerald-700">{reading}</p> : null}
             <div className="mt-4 grid gap-3 sm:grid-cols-3">
               {projection.map((item) => (
@@ -499,26 +437,9 @@ export default function Painel() {
               <h2 className="text-lg font-medium">Últimas movimentações</h2>
               <div className="flex gap-2 text-sm">
                 {[10, 30, 50].map((count) => (
-                  <button
-                    key={count}
-                    type="button"
-                    onClick={() => setShown(count)}
-                    className={`rounded-full px-3 py-1 ${
-                      shown === count ? "bg-emerald-400 text-[#14201a]" : "bg-[#f6f5f1] text-neutral-500"
-                    }`}
-                  >
-                    {count}
-                  </button>
+                  <button key={count} type="button" onClick={() => setShown(count)} className={`rounded-full px-3 py-1 ${shown === count ? "bg-emerald-400 text-[#14201a]" : "bg-[#f6f5f1] text-neutral-500"}`}>{count}</button>
                 ))}
-                <button
-                  type="button"
-                  onClick={() => setShown("todas")}
-                  className={`rounded-full px-3 py-1 ${
-                    shown === "todas" ? "bg-emerald-400 text-[#14201a]" : "bg-[#f6f5f1] text-neutral-500"
-                  }`}
-                >
-                  Todas
-                </button>
+                <button type="button" onClick={() => setShown("todas")} className={`rounded-full px-3 py-1 ${shown === "todas" ? "bg-emerald-400 text-[#14201a]" : "bg-[#f6f5f1] text-neutral-500"}`}>Todas</button>
               </div>
             </div>
             <div className="mt-4 space-y-3">
@@ -526,19 +447,13 @@ export default function Painel() {
                 <div key={movement.id} className="flex items-center justify-between gap-4 text-sm">
                   <div>
                     <p>{movement.description}</p>
-                    <p className="text-neutral-500">
-                      {new Date(movement.date).toLocaleDateString("pt-BR")} · {movement.bankName} · {movement.accountName}
-                    </p>
+                    <p className="text-neutral-500">{new Date(movement.date).toLocaleDateString("pt-BR")} · {movement.bankName} · {movement.accountName}{movement.accountNumber ? ` · ${movement.accountNumber}` : ""}</p>
                   </div>
-                  <p className={movement.amount < 0 ? "text-red-600" : "text-emerald-700"}>
-                    {money(movement.amount)}
-                  </p>
+                  <p className={movement.amount < 0 ? "text-red-600" : "text-emerald-700"}>{money(movement.amount)}</p>
                 </div>
               ))}
             </div>
-            <p className="mt-3 text-xs text-neutral-500">
-              Mostrando {listed.length} de {visibleMovements.length}. O banco envia no máximo cerca de 12 meses.
-            </p>
+            <p className="mt-3 text-xs text-neutral-500">Mostrando {listed.length} de {visibleMovements.length}.</p>
           </div>
         ) : null}
       </section>
@@ -548,6 +463,11 @@ export default function Painel() {
           connectToken={connectToken}
           includeSandbox
           onSuccess={async ({ item }) => {
+            if (!itemIds.includes(item.id) && itemIds.length >= limit) {
+              setConnectToken("");
+              setError(plan === "pro" ? "O Pro permite até 3 bancos." : "O Essencial permite 1 banco.");
+              return;
+            }
             const next = itemIds.includes(item.id) ? itemIds : [...itemIds, item.id];
             localStorage.setItem("vero_item_id", item.id);
             setItemIds(next);
