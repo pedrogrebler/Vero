@@ -304,7 +304,7 @@ export default function Home() {
       <footer className="border-t border-black/5 px-6 py-10">
         <div className="mx-auto flex max-w-5xl flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <Logo />
-          <<p className="text-sm text-neutral-500">
+          <p className="text-sm text-neutral-500">
   Saldo Direto complementa seu ERP. Clareza de caixa, direto do banco.{" "}
   <a href="/privacidade" className="underline">
     Privacidade
