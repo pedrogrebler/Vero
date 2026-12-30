@@ -6,10 +6,10 @@ O código não é o que atrasa a venda. Banco de verdade, CNPJ, cobrança e nota
 
 ## Previsão vigente
 
-- Sistema testado com banco de demonstração: última semana de janeiro de 2027.
-- Pronto para comercializar: março de 2027.
-- Se os outros projetos atrasarem: teste em fevereiro de 2027 e primeira cobrança em abril de 2027.
-- Se o teste de janeiro não convencer: não abrir CNPJ.
+- Sistema testado com banco de demonstração: até 20 de janeiro de 2027.
+- Pronto para comercializar: segunda quinzena de fevereiro de 2027, se o teste convencer e a empresa for aberta em seguida.
+- Se os outros projetos atrasarem: teste em fevereiro de 2027 e primeira cobrança em março de 2027.
+- Se o teste não convencer: não abrir CNPJ.
 
 ## Etapas
 
@@ -23,11 +23,11 @@ O código não é o que atrasa a venda. Banco de verdade, CNPJ, cobrança e nota
 | 6 | Caixa em teste: banco de demonstração, saldo, movimentações, projeção de 7, 14 e 30 dias, leitura do dia | Feito | 29 dez 2026 |
 | 7 | SEO técnico: título, descrição, sitemap e robots.txt | Feito e publicado | 30 dez 2026 |
 | 8 | Privacidade e termos, no nível da LGPD, sem CNPJ | Feito e publicado | 30 dez 2026 |
-| 9 | Teste de uso. Usar o painel como cliente e ajustar o que não ficar claro | Agora | até 10 jan 2027 |
-| 10 | Produto estável. Conexão gravada na conta, atualização sozinha, aviso quando o banco falhar | Pendente | até 24 jan 2027 |
-| 11 | Teste com duas ou três empresas conhecidas, ainda no banco de demonstração | Pendente | até 31 jan 2027 |
-| 12 | Empresa. CNPJ, Pluggy de produção, conta de cobrança e nota. Só se o teste for positivo | Adiado | fevereiro 2027 |
-| 13 | Cobrança real do Essencial ou do Pro, com banco de verdade | Adiado | março 2027 |
+| 9 | Teste de uso. Painel claro, caixa só da conta corrente e cartão como fatura em aberto | Feito | 30 dez 2026 |
+| 10 | Produto estável. Conexão gravada na conta, atualização sozinha, aviso quando o banco falhar | Agora | até 13 jan 2027 |
+| 11 | Teste com duas ou três empresas conhecidas, ainda no banco de demonstração | Pendente | até 20 jan 2027 |
+| 12 | Empresa. CNPJ, Pluggy de produção, conta de cobrança e nota. Só se o teste for positivo | Adiado | a partir de 20 jan 2027 |
+| 13 | Cobrança real do Essencial ou do Pro, com banco de verdade | Adiado | segunda quinzena de fev 2027 |
 | 14 | SEO de conteúdo, em paralelo, sem travar a venda | Pendente | depois de janeiro 2027 |
 
 ## Regra de atualização
