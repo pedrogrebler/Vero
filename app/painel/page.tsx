@@ -74,6 +74,7 @@ export default function Painel() {
   const [savedAt, setSavedAt] = useState("");
   const [itemStatus, setItemStatus] = useState("");
   const [error, setError] = useState("");
+  const [savedCash, setSavedCash] = useState<number | null>(null);
 
   async function saveConnection(currentUserId: string, nextItemId: string) {
     const supabase = createClient();
@@ -144,13 +145,14 @@ export default function Painel() {
 
       const { data: snaps } = await supabase
         .from("cash_snapshots")
-        .select("created_at")
+        .select("created_at, cash_balance")
         .eq("user_id", data.user.id)
         .order("created_at", { ascending: false })
         .limit(1);
       if (snaps?.[0]?.created_at) {
-        setSavedAt(snaps[0].created_at);
-      }
+  setSavedAt(snaps[0].created_at);
+  setSavedCash(Number(snaps[0].cash_balance));
+}
 
       const { data: rows, error: readError } = await supabase
         .from("bank_connections")
@@ -229,8 +231,10 @@ const cardAccounts = accounts.filter((account) => account.type === "CREDIT");
         </p>
         <h1 className="mt-3 text-4xl font-semibold tracking-tight">
           {cashAccounts.length > 0
-            ? money(cashTotal)
-            : "Seu caixa ainda não está conectado."}
+        ? money(cashTotal)
+        : savedCash !== null
+        ? money(savedCash)
+        : "Seu caixa ainda não está conectado."}
         </h1>
         <p className="mt-4 text-neutral-500">
           Este saldo é só da conta corrente. Poupança, aplicação automática e cartão aparecem à parte e não entram na projeção.
@@ -264,6 +268,11 @@ const cardAccounts = accounts.filter((account) => account.type === "CREDIT");
         </div>
         {warning ? <p className="mt-4 text-sm text-amber-700">{warning}</p> : null}
         {error ? <p className="mt-4 text-sm text-red-600">{error}</p> : null}
+        {error && savedCash !== null && cashAccounts.length === 0 ? (
+        <p className="mt-2 text-sm text-amber-700">
+        O banco não respondeu. O valor acima é a última leitura gravada.
+        </p>
+        ) : null}
 
         <div className="mt-8 space-y-3">
           {cashAccounts.map((account) => (
@@ -319,7 +328,8 @@ const cardAccounts = accounts.filter((account) => account.type === "CREDIT");
     <p>Aplicação automática</p>
     <p className="text-sm text-neutral-500">Não veio nesta conexão.</p>
   </div>
-)}{cardAccounts.map((account) => (
+)}
+{cardAccounts.map((account) => (
             <div
               key={account.id}
               className="flex items-center justify-between rounded-2xl border border-black/5 px-4 py-3"
