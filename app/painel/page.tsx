@@ -15,6 +15,9 @@ type Account = {
   name: string;
   balance: number;
   type: string;
+  subtype?: string;
+  automaticInvestment?: number | null;
+  autoIncludedInBalance?: boolean;
 };
 
 type Movement = {
@@ -90,8 +93,8 @@ export default function Painel() {
     status: string
   ) {
     const cash = nextAccounts
-      .filter((account) => account.type === "BANK")
-      .reduce((sum, account) => sum + account.balance, 0);
+  .filter((account) => account.type === "BANK" && account.subtype !== "SAVINGS_ACCOUNT")
+  .reduce((sum, account) => sum + account.balance, 0);
     const cards = nextAccounts.filter((account) => account.type === "CREDIT");
     const card = cards.reduce((sum, account) => sum + Math.abs(account.balance), 0);
     const supabase = createClient();
@@ -199,8 +202,14 @@ export default function Painel() {
     router.refresh();
   }
 
-  const cashAccounts = accounts.filter((account) => account.type === "BANK");
-  const cardAccounts = accounts.filter((account) => account.type === "CREDIT");
+  const cashAccounts = accounts.filter(
+  (account) => account.type === "BANK" && account.subtype !== "SAVINGS_ACCOUNT"
+);
+const savingsAccounts = accounts.filter((account) => account.subtype === "SAVINGS_ACCOUNT");
+const automaticAccounts = accounts.filter(
+  (account) => account.automaticInvestment !== null && account.automaticInvestment !== undefined
+);
+const cardAccounts = accounts.filter((account) => account.type === "CREDIT");
   const cashTotal = cashAccounts.reduce((sum, account) => sum + account.balance, 0);
   const reading = cashReading(accounts, projection);
   const warning = bankWarning(itemStatus);
@@ -224,7 +233,7 @@ export default function Painel() {
             : "Seu caixa ainda não está conectado."}
         </h1>
         <p className="mt-4 text-neutral-500">
-          Este saldo é só da conta corrente. O cartão aparece à parte e não entra nesta conta.
+          Este saldo é só da conta corrente. Poupança, aplicação automática e cartão aparecem à parte e não entram na projeção.
         </p>
         {updatedAt ? (
           <p className="mt-2 text-sm text-neutral-500">
@@ -269,7 +278,48 @@ export default function Painel() {
               <p>{money(account.balance)}</p>
             </div>
           ))}
-          {cardAccounts.map((account) => (
+          {savingsAccounts.length > 0 ? (
+  savingsAccounts.map((account) => (
+    <div
+      key={account.id}
+      className="flex items-center justify-between rounded-2xl border border-black/5 px-4 py-3"
+    >
+      <div>
+        <p>{account.name}</p>
+        <p className="text-sm text-neutral-500">Poupança. Não entra no caixa nem na projeção.</p>
+      </div>
+      <p>{money(account.balance)}</p>
+    </div>
+  ))
+) : (
+  <div className="rounded-2xl border border-black/5 px-4 py-3">
+    <p>Poupança</p>
+    <p className="text-sm text-neutral-500">Não veio nesta conexão.</p>
+  </div>
+)}
+{automaticAccounts.length > 0 ? (
+  automaticAccounts.map((account) => (
+    <div
+      key={`${account.id}-auto`}
+      className="flex items-center justify-between rounded-2xl border border-black/5 px-4 py-3"
+    >
+      <div>
+        <p>{account.name}</p>
+        <p className="text-sm text-neutral-500">
+          {account.autoIncludedInBalance
+            ? "Aplicação automática. Já está dentro do saldo da conta. Não some de novo."
+            : "Aplicação automática. Não entra no saldo da conta nem na projeção."}
+        </p>
+      </div>
+      <p>{money(account.automaticInvestment ?? 0)}</p>
+    </div>
+  ))
+) : (
+  <div className="rounded-2xl border border-black/5 px-4 py-3">
+    <p>Aplicação automática</p>
+    <p className="text-sm text-neutral-500">Não veio nesta conexão.</p>
+  </div>
+)}{cardAccounts.map((account) => (
             <div
               key={account.id}
               className="flex items-center justify-between rounded-2xl border border-black/5 px-4 py-3"

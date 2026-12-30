@@ -292,6 +292,7 @@ export default function Home() {
             ["O Saldo Direto substitui meu ERP?", "Não. Ele complementa. O ERP continua com notas, estoque e contas. O Saldo Direto mostra o caixa real, vindo direto do banco, sem você digitar nada."],
             ["Preciso lançar contas a pagar e a receber?", "Não. O caixa mostrado vem das movimentações do banco."],
             ["O produto mexe no meu dinheiro?", "Não. A conexão é só de leitura."],
+            ["Poupança e investimentos entram no saldo?", "A conta corrente entra. A poupança aparece em linha separada e não entra na projeção. A aplicação automática também aparece separada: no Itaú, no Banco do Brasil e no Banrisul esse valor já está dentro do saldo e não deve ser somado de novo. Nos outros bancos, não entra no saldo. CDB, fundo, Tesouro e ações não entram."],  
           ].map(([q, a]) => (
             <div key={q} className="rounded-2xl bg-white p-5">
               <p className="font-semibold">{q}</p>

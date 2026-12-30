@@ -5,6 +5,10 @@ type PluggyAccount = {
   name: string;
   balance: number;
   type: string;
+  subtype?: string;
+  bankData?: {
+    automaticallyInvestedBalance?: number | null;
+  };
 };
 
 type PluggyTransaction = {
@@ -14,6 +18,12 @@ type PluggyTransaction = {
   date: string;
   type: string;
 };
+
+const AUTO_INCLUDED = new Set([601, 618, 611, 662, 659, 660]);
+
+function isChecking(account: { type: string; subtype?: string }) {
+  return account.type === "BANK" && account.subtype !== "SAVINGS_ACCOUNT";
+}
 
 async function pluggyKey() {
   const authResponse = await fetch("https://api.pluggy.ai/auth", {
@@ -47,6 +57,7 @@ export async function GET(request: NextRequest) {
     const updatedAt = itemResponse.ok
       ? String(itemData.lastUpdatedAt ?? new Date().toISOString())
       : new Date().toISOString();
+    const autoIncludedInBalance = AUTO_INCLUDED.has(Number(itemData.connector?.id));
 
     const accountsResponse = await fetch(
       `https://api.pluggy.ai/accounts?itemId=${itemId}`,
@@ -60,7 +71,16 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const accounts = (accountsData.results ?? []) as PluggyAccount[];
+    const rawAccounts = (accountsData.results ?? []) as PluggyAccount[];
+    const accounts = rawAccounts.map((account) => ({
+      id: account.id,
+      name: account.name,
+      balance: account.balance,
+      type: account.type,
+      subtype: account.subtype ?? "",
+      automaticInvestment: account.bankData?.automaticallyInvestedBalance ?? null,
+      autoIncludedInBalance,
+    }));
     const transactions = [];
 
     for (const account of accounts) {
@@ -84,6 +104,7 @@ export async function GET(request: NextRequest) {
           date: transaction.date,
           accountName: account.name,
           accountType: account.type,
+          accountSubtype: account.subtype,
           amount: transaction.type === "DEBIT" ? -absolute : absolute,
         });
       }
@@ -91,10 +112,10 @@ export async function GET(request: NextRequest) {
 
     transactions.sort((a, b) => b.date.localeCompare(a.date));
 
-    const bankTransactions = transactions.filter((item) => item.accountType === "BANK");
-    const cashNow = accounts
-      .filter((account) => account.type === "BANK")
-      .reduce((sum, account) => sum + account.balance, 0);
+    const bankTransactions = transactions.filter(
+      (item) => item.accountType === "BANK" && item.accountSubtype !== "SAVINGS_ACCOUNT"
+    );
+    const cashNow = accounts.filter(isChecking).reduce((sum, account) => sum + account.balance, 0);
 
     let daily = 0;
     if (bankTransactions.length > 1) {
