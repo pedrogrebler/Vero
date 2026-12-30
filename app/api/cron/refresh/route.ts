@@ -6,6 +6,7 @@ type PluggyAccount = {
   name: string;
   balance: number;
   type: string;
+  subtype?: string;
 };
 
 async function pluggyKey() {
@@ -65,8 +66,8 @@ export async function GET(request: NextRequest) {
     const itemData = await itemResponse.json();
     const accounts = (accountsData.results ?? []) as PluggyAccount[];
     const cash = accounts
-      .filter((account) => account.type === "BANK")
-      .reduce((sum, account) => sum + account.balance, 0);
+  .filter((account) => account.type === "BANK" && account.subtype !== "SAVINGS_ACCOUNT")
+  .reduce((sum, account) => sum + account.balance, 0);
     const cards = accounts.filter((account) => account.type === "CREDIT");
     const card = cards.reduce((sum, account) => sum + Math.abs(account.balance), 0);
 
