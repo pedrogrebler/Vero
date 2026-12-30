@@ -30,6 +30,10 @@ type Projection = {
   balance: number;
 };
 
+function money(value: number) {
+  return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
 function cashReading(accounts: Account[], projection: Projection[]) {
   const cashNow = accounts
     .filter((account) => account.type === "BANK")
@@ -38,10 +42,7 @@ function cashReading(accounts: Account[], projection: Projection[]) {
   if (!inSevenDays) return "";
 
   const daily = (inSevenDays.balance - cashNow) / 7;
-  const value = Math.abs(daily).toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  });
+  const value = money(Math.abs(daily));
 
   if (daily > 1) return `Seu caixa de teste sobe cerca de ${value} por dia.`;
   if (daily < -1) return `Seu caixa de teste cai cerca de ${value} por dia.`;
@@ -132,47 +133,64 @@ export default function Painel() {
     router.refresh();
   }
 
-  const total = accounts.reduce((sum, account) => sum + account.balance, 0);
+  const cashAccounts = accounts.filter((account) => account.type === "BANK");
+  const cardAccounts = accounts.filter((account) => account.type === "CREDIT");
+  const cashTotal = cashAccounts.reduce((sum, account) => sum + account.balance, 0);
   const reading = cashReading(accounts, projection);
 
   return (
-    <main className="min-h-screen bg-slate-950 px-6 py-10 text-white">
+    <main className="min-h-screen bg-[#f6f5f1] px-6 py-10 text-[#14201a]">
       <div className="mx-auto flex max-w-5xl items-center justify-between">
-        <p className="text-sm text-slate-400">{email}</p>
-        <button onClick={logout} className="text-sm text-slate-300">
+        <p className="text-sm text-neutral-500">{email}</p>
+        <button onClick={logout} className="text-sm text-neutral-500">
           Sair
         </button>
       </div>
 
-      <section className="mx-auto mt-16 max-w-3xl rounded-3xl border border-slate-800 bg-slate-900 p-10">
-        <p className="text-sm uppercase tracking-widest text-emerald-400">Painel</p>
-        <h1 className="mt-3 text-4xl font-semibold">
-          {accounts.length > 0
-            ? total.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
+      <section className="mx-auto mt-16 max-w-3xl rounded-3xl border border-black/5 bg-white p-10">
+        <p className="text-sm font-medium uppercase tracking-widest text-emerald-700">
+          Caixa
+        </p>
+        <h1 className="mt-3 text-4xl font-semibold tracking-tight">
+          {cashAccounts.length > 0
+            ? money(cashTotal)
             : "Seu caixa ainda não está conectado."}
         </h1>
-        <p className="mt-4 text-slate-300">
-          Este saldo vem de um banco de teste e fica salvo na sua conta.
+        <p className="mt-4 text-neutral-500">
+          Este saldo é só da conta corrente. O cartão aparece à parte e não entra nesta conta.
         </p>
 
         <button
           onClick={connectBank}
-          className="mt-8 rounded-full bg-emerald-400 px-6 py-3 font-medium text-slate-950"
+          className="mt-8 rounded-full bg-emerald-400 px-6 py-3 font-medium text-[#14201a]"
         >
           Conectar banco de teste
         </button>
-        {error ? <p className="mt-4 text-sm text-red-400">{error}</p> : null}
+        {error ? <p className="mt-4 text-sm text-red-600">{error}</p> : null}
 
         <div className="mt-8 space-y-3">
-          {accounts.map((account) => (
-            <div key={account.id} className="flex items-center justify-between rounded-2xl border border-slate-800 px-4 py-3">
+          {cashAccounts.map((account) => (
+            <div
+              key={account.id}
+              className="flex items-center justify-between rounded-2xl border border-black/5 px-4 py-3"
+            >
               <div>
                 <p>{account.name}</p>
-                <p className="text-sm text-slate-400">{account.type}</p>
+                <p className="text-sm text-neutral-500">Conta corrente</p>
               </div>
-              <p>
-                {account.balance.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
-              </p>
+              <p>{money(account.balance)}</p>
+            </div>
+          ))}
+          {cardAccounts.map((account) => (
+            <div
+              key={account.id}
+              className="flex items-center justify-between rounded-2xl border border-black/5 px-4 py-3"
+            >
+              <div>
+                <p>{account.name}</p>
+                <p className="text-sm text-neutral-500">Fatura em aberto</p>
+              </div>
+              <p className="text-red-600">{money(Math.abs(account.balance))}</p>
             </div>
           ))}
         </div>
@@ -180,17 +198,15 @@ export default function Painel() {
         {projection.length > 0 ? (
           <div className="mt-8">
             <h2 className="text-lg font-medium">Projeção de caixa</h2>
-            <p className="mt-2 text-sm text-slate-400">
+            <p className="mt-2 text-sm text-neutral-500">
               Se o ritmo recente da conta corrente continuar. O cartão não entra nesta conta.
             </p>
-            {reading ? <p className="mt-3 text-emerald-300">{reading}</p> : null}
+            {reading ? <p className="mt-3 text-emerald-700">{reading}</p> : null}
             <div className="mt-4 grid gap-3 sm:grid-cols-3">
               {projection.map((item) => (
-                <div key={item.days} className="rounded-2xl border border-slate-800 px-4 py-3">
-                  <p className="text-sm text-slate-400">Em {item.days} dias</p>
-                  <p className="mt-1 text-lg">
-                    {item.balance.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
-                  </p>
+                <div key={item.days} className="rounded-2xl border border-black/5 px-4 py-3">
+                  <p className="text-sm text-neutral-500">Em {item.days} dias</p>
+                  <p className="mt-1 text-lg">{money(item.balance)}</p>
                 </div>
               ))}
             </div>
@@ -205,12 +221,12 @@ export default function Painel() {
                 <div key={movement.id} className="flex items-center justify-between gap-4 text-sm">
                   <div>
                     <p>{movement.description}</p>
-                    <p className="text-slate-400">
+                    <p className="text-neutral-500">
                       {new Date(movement.date).toLocaleDateString("pt-BR")} · {movement.accountName}
                     </p>
                   </div>
-                  <p className={movement.amount < 0 ? "text-red-300" : "text-emerald-300"}>
-                    {movement.amount.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                  <p className={movement.amount < 0 ? "text-red-600" : "text-emerald-700"}>
+                    {money(movement.amount)}
                   </p>
                 </div>
               ))}
