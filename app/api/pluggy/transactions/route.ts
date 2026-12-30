@@ -84,31 +84,47 @@ export async function GET(request: NextRequest) {
     const transactions = [];
 
     for (const account of accounts) {
-      const response = await fetch(
-        `https://api.pluggy.ai/v2/transactions?accountId=${account.id}&dateFrom=2024-01-01`,
-        { headers: { "X-API-KEY": apiKey } }
-      );
-      const data = await response.json();
-      if (!response.ok) {
-        return NextResponse.json(
-          { error: "Falha ao buscar as movimentações", itemStatus, updatedAt },
-          { status: 500 }
-        );
-      }
+  let nextPath: string | null =
+    `/v2/transactions?accountId=${account.id}&dateFrom=2024-01-01`;
+  let pages = 0;
 
-      for (const transaction of (data.results ?? []) as PluggyTransaction[]) {
-        const absolute = Math.abs(transaction.amount);
-        transactions.push({
-          id: transaction.id,
-          description: transaction.description,
-          date: transaction.date,
-          accountName: account.name,
-          accountType: account.type,
-          accountSubtype: account.subtype,
-          amount: transaction.type === "DEBIT" ? -absolute : absolute,
-        });
-      }
+  while (nextPath && pages < 8) {
+    const response = await fetch(`https://api.pluggy.ai${nextPath}`, {
+      headers: { "X-API-KEY": apiKey },
+    });
+    const data = (await response.json()) as {
+  results?: PluggyTransaction[];
+  next?: string | null;
+};
+    if (!response.ok) {
+      return NextResponse.json(
+        { error: "Falha ao buscar as movimentações", itemStatus, updatedAt },
+        { status: 500 }
+      );
     }
+
+    for (const transaction of (data.results ?? []) as PluggyTransaction[]) {
+      const absolute = Math.abs(transaction.amount);
+      transactions.push({
+        id: transaction.id,
+        description: transaction.description,
+        date: transaction.date,
+        accountName: account.name,
+        accountType: account.type,
+        accountSubtype: account.subtype,
+        amount: transaction.type === "DEBIT" ? -absolute : absolute,
+      });
+    }
+
+    pages += 1;
+    const next = typeof data.next === "string" ? data.next : "";
+    nextPath = next
+      ? next.startsWith("/v2/")
+        ? next
+        : `/v2/transactions${next.startsWith("?") ? next : `?${next}`}`
+      : null;
+  }
+}
 
     transactions.sort((a, b) => b.date.localeCompare(a.date));
 
@@ -135,7 +151,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       accounts,
-      transactions: transactions.slice(0, 12),
+      transactions,
       projection,
       itemStatus,
       updatedAt,

@@ -1,4 +1,4 @@
-"use client";
+ "use client";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -69,6 +69,7 @@ export default function Painel() {
   const [connectToken, setConnectToken] = useState("");
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [movements, setMovements] = useState<Movement[]>([]);
+  const [shown, setShown] = useState<number | "todas">(10);
   const [projection, setProjection] = useState<Projection[]>([]);
   const [updatedAt, setUpdatedAt] = useState("");
   const [savedAt, setSavedAt] = useState("");
@@ -362,25 +363,53 @@ const cardAccounts = accounts.filter((account) => account.type === "CREDIT");
         ) : null}
 
         {movements.length > 0 ? (
-          <div className="mt-8">
-            <h2 className="text-lg font-medium">Últimas movimentações</h2>
-            <div className="mt-4 space-y-3">
-              {movements.map((movement) => (
-                <div key={movement.id} className="flex items-center justify-between gap-4 text-sm">
-                  <div>
-                    <p>{movement.description}</p>
-                    <p className="text-neutral-500">
-                      {new Date(movement.date).toLocaleDateString("pt-BR")} · {movement.accountName}
-                    </p>
-                  </div>
-                  <p className={movement.amount < 0 ? "text-red-600" : "text-emerald-700"}>
-                    {money(movement.amount)}
-                  </p>
-                </div>
-              ))}
-            </div>
+  <div className="mt-8">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h2 className="text-lg font-medium">Últimas movimentações</h2>
+      <div className="flex gap-2 text-sm">
+        {[10, 30, 50].map((count) => (
+          <button
+            key={count}
+            type="button"
+            onClick={() => setShown(count)}
+            className={`rounded-full px-3 py-1 ${
+              shown === count ? "bg-emerald-400 text-[#14201a]" : "bg-white text-neutral-500"
+            }`}
+          >
+            {count}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => setShown("todas")}
+          className={`rounded-full px-3 py-1 ${
+            shown === "todas" ? "bg-emerald-400 text-[#14201a]" : "bg-white text-neutral-500"
+          }`}
+        >
+          Todas
+        </button>
+      </div>
+    </div>
+    <div className="mt-4 space-y-3">
+      {(shown === "todas" ? movements : movements.slice(0, shown)).map((movement) => (
+        <div key={movement.id} className="flex items-center justify-between gap-4 text-sm">
+          <div>
+            <p>{movement.description}</p>
+            <p className="text-neutral-500">
+              {new Date(movement.date).toLocaleDateString("pt-BR")} · {movement.accountName}
+            </p>
           </div>
-        ) : null}
+          <p className={movement.amount < 0 ? "text-red-600" : "text-emerald-700"}>
+            {money(movement.amount)}
+          </p>
+        </div>
+      ))}
+    </div>
+    <p className="mt-3 text-xs text-neutral-500">
+      Mostrando {shown === "todas" ? movements.length : Math.min(shown, movements.length)} de {movements.length}. O banco envia no máximo cerca de 12 meses.
+    </p>
+  </div>
+) : null}
       </section>
 
       {connectToken ? (
