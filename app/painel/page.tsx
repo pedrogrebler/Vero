@@ -49,20 +49,32 @@ function cashReading(accounts: Account[], projection: Projection[]) {
   return "Seu caixa de teste está estável.";
 }
 
+function bankWarning(status: string) {
+  if (status === "LOGIN_ERROR") return "O banco recusou a conexão. Conecte de novo.";
+  if (status === "WAITING_USER_INPUT") return "O banco pediu uma confirmação. Conecte de novo.";
+  if (status === "OUTDATED") return "O banco não atualizou. Clique em Atualizar.";
+  if (status === "UPDATING") return "O banco está atualizando. Os números podem mudar em instantes.";
+  if (status === "ERRO") return "Não foi possível confirmar se o banco respondeu.";
+  return "";
+}
+
 export default function Painel() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [userId, setUserId] = useState("");
+  const [itemId, setItemId] = useState("");
   const [connectToken, setConnectToken] = useState("");
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [movements, setMovements] = useState<Movement[]>([]);
   const [projection, setProjection] = useState<Projection[]>([]);
+  const [updatedAt, setUpdatedAt] = useState("");
+  const [itemStatus, setItemStatus] = useState("");
   const [error, setError] = useState("");
 
-  async function saveConnection(currentUserId: string, itemId: string) {
+  async function saveConnection(currentUserId: string, nextItemId: string) {
     const supabase = createClient();
     const { error: saveError } = await supabase.from("bank_connections").upsert(
-      { user_id: currentUserId, item_id: itemId },
+      { user_id: currentUserId, item_id: nextItemId },
       { onConflict: "user_id,item_id" }
     );
     if (saveError) {
@@ -70,13 +82,16 @@ export default function Painel() {
     }
   }
 
-  async function loadBank(itemId: string) {
-    const response = await fetch(`/api/pluggy/transactions?itemId=${itemId}`);
+  async function loadBank(nextItemId: string) {
+    const response = await fetch(`/api/pluggy/transactions?itemId=${nextItemId}`);
     const data = await response.json();
+    setItemStatus(data.itemStatus ?? "");
+    setUpdatedAt(data.updatedAt ?? "");
     if (!response.ok) {
       setError(data.error ?? "Não foi possível ler o banco.");
       return;
     }
+    setError("");
     setAccounts(data.accounts ?? []);
     setMovements(data.transactions ?? []);
     setProjection(data.projection ?? []);
@@ -104,16 +119,25 @@ export default function Painel() {
         return;
       }
 
-      const itemId = rows?.[0]?.item_id ?? localStorage.getItem("vero_item_id");
-      if (itemId) {
-        localStorage.setItem("vero_item_id", itemId);
+      const savedItemId = rows?.[0]?.item_id ?? localStorage.getItem("vero_item_id");
+      if (savedItemId) {
+        localStorage.setItem("vero_item_id", savedItemId);
+        setItemId(savedItemId);
         if (!rows?.[0]?.item_id) {
-          await saveConnection(data.user.id, itemId);
+          await saveConnection(data.user.id, savedItemId);
         }
-        await loadBank(itemId);
+        await loadBank(savedItemId);
       }
     });
   }, [router]);
+
+  useEffect(() => {
+    if (!itemId) return;
+    const timer = window.setInterval(() => {
+      loadBank(itemId);
+    }, 5 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, [itemId]);
 
   async function connectBank() {
     setError("");
@@ -137,6 +161,7 @@ export default function Painel() {
   const cardAccounts = accounts.filter((account) => account.type === "CREDIT");
   const cashTotal = cashAccounts.reduce((sum, account) => sum + account.balance, 0);
   const reading = cashReading(accounts, projection);
+  const warning = bankWarning(itemStatus);
 
   return (
     <main className="min-h-screen bg-[#f6f5f1] px-6 py-10 text-[#14201a]">
@@ -159,13 +184,29 @@ export default function Painel() {
         <p className="mt-4 text-neutral-500">
           Este saldo é só da conta corrente. O cartão aparece à parte e não entra nesta conta.
         </p>
+        {updatedAt ? (
+          <p className="mt-2 text-sm text-neutral-500">
+            Atualizado em {new Date(updatedAt).toLocaleString("pt-BR")}. A página confere o banco a cada 5 minutos.
+          </p>
+        ) : null}
 
-        <button
-          onClick={connectBank}
-          className="mt-8 rounded-full bg-emerald-400 px-6 py-3 font-medium text-[#14201a]"
-        >
-          Conectar banco de teste
-        </button>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <button
+            onClick={connectBank}
+            className="rounded-full bg-emerald-400 px-6 py-3 font-medium text-[#14201a]"
+          >
+            Conectar banco de teste
+          </button>
+          {itemId ? (
+            <button
+              onClick={() => loadBank(itemId)}
+              className="rounded-full border border-black/10 px-6 py-3 font-medium"
+            >
+              Atualizar
+            </button>
+          ) : null}
+        </div>
+        {warning ? <p className="mt-4 text-sm text-amber-700">{warning}</p> : null}
         {error ? <p className="mt-4 text-sm text-red-600">{error}</p> : null}
 
         <div className="mt-8 space-y-3">
@@ -241,6 +282,7 @@ export default function Painel() {
           includeSandbox
           onSuccess={({ item }) => {
             localStorage.setItem("vero_item_id", item.id);
+            setItemId(item.id);
             setConnectToken("");
             if (userId) {
               saveConnection(userId, item.id);

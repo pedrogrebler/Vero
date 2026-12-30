@@ -39,13 +39,25 @@ export async function GET(request: NextRequest) {
 
   try {
     const apiKey = await pluggyKey();
+    const itemResponse = await fetch(`https://api.pluggy.ai/items/${itemId}`, {
+      headers: { "X-API-KEY": apiKey },
+    });
+    const itemData = await itemResponse.json();
+    const itemStatus = itemResponse.ok ? String(itemData.status ?? "ERRO") : "ERRO";
+    const updatedAt = itemResponse.ok
+      ? String(itemData.lastUpdatedAt ?? new Date().toISOString())
+      : new Date().toISOString();
+
     const accountsResponse = await fetch(
       `https://api.pluggy.ai/accounts?itemId=${itemId}`,
       { headers: { "X-API-KEY": apiKey } }
     );
     const accountsData = await accountsResponse.json();
     if (!accountsResponse.ok) {
-      return NextResponse.json({ error: "Falha ao buscar as contas" }, { status: 500 });
+      return NextResponse.json(
+        { error: "Falha ao buscar as contas", itemStatus, updatedAt },
+        { status: 500 }
+      );
     }
 
     const accounts = (accountsData.results ?? []) as PluggyAccount[];
@@ -58,7 +70,10 @@ export async function GET(request: NextRequest) {
       );
       const data = await response.json();
       if (!response.ok) {
-        return NextResponse.json({ error: "Falha ao buscar as movimentações" }, { status: 500 });
+        return NextResponse.json(
+          { error: "Falha ao buscar as movimentações", itemStatus, updatedAt },
+          { status: 500 }
+        );
       }
 
       for (const transaction of (data.results ?? []) as PluggyTransaction[]) {
@@ -101,6 +116,8 @@ export async function GET(request: NextRequest) {
       accounts,
       transactions: transactions.slice(0, 12),
       projection,
+      itemStatus,
+      updatedAt,
     });
   } catch {
     return NextResponse.json({ error: "Falha ao autenticar na Pluggy" }, { status: 500 });
