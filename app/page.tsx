@@ -34,7 +34,6 @@ export default function Home() {
   const [anual, setAnual] = useState(true);
   const [aberto, setAberto] = useState(false);
   const [menu, setMenu] = useState(false);
-
   const [rolando, setRolando] = useState(false);
 
   useEffect(() => {
@@ -266,9 +265,9 @@ export default function Home() {
         </div>
         <div className="mt-8 grid gap-4 md:grid-cols-2">
           {[
-            ["Essencial", "99", "1 conta, saldo, movimentações e projeção."],
-            ["Pro", "129", "Tudo do Essencial, com a leitura diária do caixa."],
-          ].map(([nome, preco, texto]) => (
+            ["Essencial", "99", "1 banco. Saldo, movimentações, projeção e a gravação diária do caixa.", "essencial"],
+            ["Pro", "129", "Até 3 bancos. O mesmo do Essencial, só com mais contas conectadas.", "pro"],
+          ].map(([nome, preco, texto, plano]) => (
             <div key={nome} className="rounded-3xl bg-white p-8 shadow-[0_16px_40px_-24px_rgba(0,0,0,0.25)]">
               <h3 className="text-lg font-semibold">{nome}</h3>
               <p className="mt-4 text-4xl font-semibold">
@@ -277,7 +276,7 @@ export default function Home() {
               </p>
               <p className="mt-2 text-sm text-emerald-700">{anual ? "Pague 10 e leve 12" : "Sem fidelidade"}</p>
               <p className="mt-4 text-sm text-neutral-600">{texto}</p>
-              <a href="/entrar" className="mt-6 inline-flex rounded-full bg-[#14201a] px-5 py-2.5 text-sm font-semibold text-white">
+              <a href={`/entrar?plano=${plano}`} className="mt-6 inline-flex rounded-full bg-[#14201a] px-5 py-2.5 text-sm font-semibold text-white">
                 Começar agora
               </a>
             </div>
@@ -292,7 +291,8 @@ export default function Home() {
             ["O Saldo Direto substitui meu ERP?", "Não. Ele complementa. O ERP continua com notas, estoque e contas. O Saldo Direto mostra o caixa real, vindo direto do banco, sem você digitar nada."],
             ["Preciso lançar contas a pagar e a receber?", "Não. O caixa mostrado vem das movimentações do banco."],
             ["O produto mexe no meu dinheiro?", "Não. A conexão é só de leitura."],
-            ["Poupança e investimentos entram no saldo?", "A conta corrente entra. A poupança aparece em linha separada e não entra na projeção. A aplicação automática também aparece separada: no Itaú, no Banco do Brasil e no Banrisul esse valor já está dentro do saldo e não deve ser somado de novo. Nos outros bancos, não entra no saldo. CDB, fundo, Tesouro e ações não entram."],  
+            ["Se eu não abrir o painel, o saldo do dia fica gravado?", "Sim, nos dois planos. Todo dia às 8h o saldo é gravado, mesmo com o site fechado. A diferença entre os planos é só a quantidade de bancos: 1 no Essencial e até 3 no Pro."],
+            ["Poupança e investimentos entram no saldo?", "A conta corrente entra. A poupança aparece em linha separada e não entra na projeção. A aplicação automática também aparece separada: no Itaú, no Banco do Brasil e no Banrisul esse valor já está dentro do saldo e não deve ser somado de novo. Nos outros bancos, não entra no saldo. CDB, fundo, Tesouro e ações não entram."],
           ].map(([q, a]) => (
             <div key={q} className="rounded-2xl bg-white p-5">
               <p className="font-semibold">{q}</p>
@@ -306,15 +306,15 @@ export default function Home() {
         <div className="mx-auto flex max-w-5xl flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <Logo />
           <p className="text-sm text-neutral-500">
-  Saldo Direto complementa seu ERP. Clareza de caixa, direto do banco.{" "}
-  <a href="/privacidade" className="underline">
-    Privacidade
-  </a>
-  {" · "}
-  <a href="/termos" className="underline">
-    Termos
-  </a>
-</p>
+            Saldo Direto complementa seu ERP. Clareza de caixa, direto do banco.{" "}
+            <a href="/privacidade" className="underline">
+              Privacidade
+            </a>
+            {" · "}
+            <a href="/termos" className="underline">
+              Termos
+            </a>
+          </p>
         </div>
       </footer>
     </main>

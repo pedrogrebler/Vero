@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -11,6 +11,12 @@ export default function Entrar() {
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const [plano, setPlano] = useState<"" | "essencial" | "pro">("");
+
+  useEffect(() => {
+    const value = new URLSearchParams(window.location.search).get("plano");
+    if (value === "pro" || value === "essencial") setPlano(value);
+  }, []);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -18,16 +24,33 @@ export default function Entrar() {
     setMessage("");
     const supabase = createClient();
 
-    const result =
-      mode === "criar"
-        ? await supabase.auth.signUp({ email, password })
-        : await supabase.auth.signInWithPassword({ email, password });
-
-    setLoading(false);
-
-    if (result.error) {
-      setMessage(result.error.message);
-      return;
+    if (mode === "criar") {
+      const result = await supabase.auth.signUp({
+        email,
+        password,
+        options: { data: { plan: plano || "essencial" } },
+      });
+      setLoading(false);
+      if (result.error) {
+        setMessage(result.error.message);
+        return;
+      }
+    } else {
+      const result = await supabase.auth.signInWithPassword({ email, password });
+      if (result.error) {
+        setLoading(false);
+        setMessage(result.error.message);
+        return;
+      }
+      if (plano) {
+        const update = await supabase.auth.updateUser({ data: { plan: plano } });
+        if (update.error) {
+          setLoading(false);
+          setMessage(update.error.message);
+          return;
+        }
+      }
+      setLoading(false);
     }
 
     router.push("/painel");
@@ -36,18 +59,15 @@ export default function Entrar() {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#f6f5f1] px-6 text-[#14201a]">
-      <form
-        onSubmit={onSubmit}
-        className="w-full max-w-md rounded-3xl border border-black/5 bg-white p-8"
-      >
-        <p className="text-sm font-medium uppercase tracking-widest text-emerald-700">
-          Saldo Direto
-        </p>
+      <form onSubmit={onSubmit} className="w-full max-w-md rounded-3xl border border-black/5 bg-white p-8">
+        <p className="text-sm font-medium uppercase tracking-widest text-emerald-700">Saldo Direto</p>
         <h1 className="mt-3 text-2xl font-semibold tracking-tight">
           {mode === "criar" ? "Criar conta" : "Entrar"}
         </h1>
         <p className="mt-2 text-sm text-neutral-500">
-          Use um e-mail e uma senha com pelo menos 6 caracteres. Nesta fase a conexão é com um banco de teste. Nenhum banco real é acessado.
+          {plano === "pro"
+            ? "Plano Pro · até 3 bancos. A gravação diária do caixa vale nos dois planos."
+            : "Plano Essencial · 1 banco. A gravação diária do caixa vale nos dois planos."}
         </p>
         <label className="mt-6 block text-sm">E-mail</label>
         <input

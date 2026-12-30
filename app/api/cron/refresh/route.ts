@@ -43,7 +43,8 @@ export async function GET(request: NextRequest) {
 
   const { data: connections, error } = await supabase
     .from("bank_connections")
-    .select("user_id, item_id");
+    .select("user_id, item_id")
+    .order("created_at", { ascending: true });
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -51,8 +52,21 @@ export async function GET(request: NextRequest) {
 
   const apiKey = await pluggyKey();
   let saved = 0;
+  const plans = new Map<string, string>();
+  const used = new Map<string, number>();
 
   for (const connection of connections ?? []) {
+    let plan = plans.get(connection.user_id);
+    if (!plan) {
+      const { data: userData } = await supabase.auth.admin.getUserById(connection.user_id);
+      plan = userData.user?.user_metadata?.plan === "pro" ? "pro" : "essencial";
+      plans.set(connection.user_id, plan);
+    }
+    const count = used.get(connection.user_id) ?? 0;
+    const limit = plan === "pro" ? 3 : 1;
+    if (count >= limit) continue;
+    used.set(connection.user_id, count + 1);
+
     const accountsResponse = await fetch(
       `https://api.pluggy.ai/accounts?itemId=${connection.item_id}`,
       { headers: { "X-API-KEY": apiKey } }
@@ -66,8 +80,8 @@ export async function GET(request: NextRequest) {
     const itemData = await itemResponse.json();
     const accounts = (accountsData.results ?? []) as PluggyAccount[];
     const cash = accounts
-  .filter((account) => account.type === "BANK" && account.subtype !== "SAVINGS_ACCOUNT")
-  .reduce((sum, account) => sum + account.balance, 0);
+      .filter((account) => account.type === "BANK" && account.subtype !== "SAVINGS_ACCOUNT")
+      .reduce((sum, account) => sum + account.balance, 0);
     const cards = accounts.filter((account) => account.type === "CREDIT");
     const card = cards.reduce((sum, account) => sum + Math.abs(account.balance), 0);
 
