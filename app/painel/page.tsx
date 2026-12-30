@@ -68,6 +68,7 @@ export default function Painel() {
   const [movements, setMovements] = useState<Movement[]>([]);
   const [projection, setProjection] = useState<Projection[]>([]);
   const [updatedAt, setUpdatedAt] = useState("");
+  const [savedAt, setSavedAt] = useState("");
   const [itemStatus, setItemStatus] = useState("");
   const [error, setError] = useState("");
 
@@ -82,19 +83,50 @@ export default function Painel() {
     }
   }
 
-  async function loadBank(nextItemId: string) {
+  async function saveSnapshot(
+    currentUserId: string,
+    nextItemId: string,
+    nextAccounts: Account[],
+    status: string
+  ) {
+    const cash = nextAccounts
+      .filter((account) => account.type === "BANK")
+      .reduce((sum, account) => sum + account.balance, 0);
+    const cards = nextAccounts.filter((account) => account.type === "CREDIT");
+    const card = cards.reduce((sum, account) => sum + Math.abs(account.balance), 0);
+    const supabase = createClient();
+    const { error: saveError } = await supabase.from("cash_snapshots").insert({
+      user_id: currentUserId,
+      item_id: nextItemId,
+      cash_balance: cash,
+      card_balance: cards.length > 0 ? card : null,
+      item_status: status,
+    });
+    if (saveError) {
+      setError(saveError.message);
+      return;
+    }
+    setSavedAt(new Date().toISOString());
+  }
+
+  async function loadBank(nextItemId: string, currentUserId = "", shouldSave = false) {
     const response = await fetch(`/api/pluggy/transactions?itemId=${nextItemId}`);
     const data = await response.json();
-    setItemStatus(data.itemStatus ?? "");
+    const status = data.itemStatus ?? "";
+    setItemStatus(status);
     setUpdatedAt(data.updatedAt ?? "");
     if (!response.ok) {
       setError(data.error ?? "Não foi possível ler o banco.");
       return;
     }
     setError("");
-    setAccounts(data.accounts ?? []);
+    const nextAccounts = data.accounts ?? [];
+    setAccounts(nextAccounts);
     setMovements(data.transactions ?? []);
     setProjection(data.projection ?? []);
+    if (shouldSave && currentUserId) {
+      await saveSnapshot(currentUserId, nextItemId, nextAccounts, status);
+    }
   }
 
   useEffect(() => {
@@ -106,6 +138,16 @@ export default function Painel() {
       }
       setEmail(data.user.email ?? "");
       setUserId(data.user.id);
+
+      const { data: snaps } = await supabase
+        .from("cash_snapshots")
+        .select("created_at")
+        .eq("user_id", data.user.id)
+        .order("created_at", { ascending: false })
+        .limit(1);
+      if (snaps?.[0]?.created_at) {
+        setSavedAt(snaps[0].created_at);
+      }
 
       const { data: rows, error: readError } = await supabase
         .from("bank_connections")
@@ -126,7 +168,7 @@ export default function Painel() {
         if (!rows?.[0]?.item_id) {
           await saveConnection(data.user.id, savedItemId);
         }
-        await loadBank(savedItemId);
+        await loadBank(savedItemId, data.user.id, true);
       }
     });
   }, [router]);
@@ -189,6 +231,11 @@ export default function Painel() {
             Atualizado em {new Date(updatedAt).toLocaleString("pt-BR")}. A página confere o banco a cada 5 minutos.
           </p>
         ) : null}
+        {savedAt ? (
+          <p className="mt-1 text-sm text-neutral-500">
+            Leitura gravada em {new Date(savedAt).toLocaleString("pt-BR")}. Com o site fechado, uma nova leitura é gravada todo dia às 8h.
+          </p>
+        ) : null}
 
         <div className="mt-8 flex flex-wrap gap-3">
           <button
@@ -199,7 +246,7 @@ export default function Painel() {
           </button>
           {itemId ? (
             <button
-              onClick={() => loadBank(itemId)}
+              onClick={() => loadBank(itemId, userId, true)}
               className="rounded-full border border-black/10 px-6 py-3 font-medium"
             >
               Atualizar
@@ -287,7 +334,7 @@ export default function Painel() {
             if (userId) {
               saveConnection(userId, item.id);
             }
-            loadBank(item.id);
+            loadBank(item.id, userId, true);
           }}
           onClose={() => setConnectToken("")}
         />
