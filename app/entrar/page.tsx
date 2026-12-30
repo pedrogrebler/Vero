@@ -35,13 +35,19 @@ export default function Entrar() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-950 px-6 text-white">
-      <form onSubmit={onSubmit} className="w-full max-w-md rounded-3xl border border-slate-800 bg-slate-900 p-8">
-        <h1 className="text-2xl font-semibold">
+    <main className="flex min-h-screen items-center justify-center bg-[#f6f5f1] px-6 text-[#14201a]">
+      <form
+        onSubmit={onSubmit}
+        className="w-full max-w-md rounded-3xl border border-black/5 bg-white p-8"
+      >
+        <p className="text-sm font-medium uppercase tracking-widest text-emerald-700">
+          Saldo Direto
+        </p>
+        <h1 className="mt-3 text-2xl font-semibold tracking-tight">
           {mode === "criar" ? "Criar conta" : "Entrar"}
         </h1>
-        <p className="mt-2 text-sm text-slate-400">
-          Use um e-mail e uma senha com pelo menos 6 caracteres.
+        <p className="mt-2 text-sm text-neutral-500">
+          Use um e-mail e uma senha com pelo menos 6 caracteres. Nesta fase a conexão é com um banco de teste. Nenhum banco real é acessado.
         </p>
         <label className="mt-6 block text-sm">E-mail</label>
         <input
@@ -49,7 +55,7 @@ export default function Entrar() {
           required
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3"
+          className="mt-2 w-full rounded-xl border border-black/10 bg-[#f6f5f1] px-4 py-3"
         />
         <label className="mt-4 block text-sm">Senha</label>
         <input
@@ -58,19 +64,19 @@ export default function Entrar() {
           minLength={6}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3"
+          className="mt-2 w-full rounded-xl border border-black/10 bg-[#f6f5f1] px-4 py-3"
         />
-        {message ? <p className="mt-4 text-sm text-red-400">{message}</p> : null}
+        {message ? <p className="mt-4 text-sm text-red-600">{message}</p> : null}
         <button
           disabled={loading}
-          className="mt-6 w-full rounded-full bg-emerald-400 py-3 font-medium text-slate-950 disabled:opacity-60"
+          className="mt-6 w-full rounded-full bg-emerald-400 py-3 font-medium text-[#14201a] disabled:opacity-60"
         >
           {loading ? "Aguarde..." : mode === "criar" ? "Criar conta" : "Entrar"}
         </button>
         <button
           type="button"
           onClick={() => setMode(mode === "criar" ? "entrar" : "criar")}
-          className="mt-4 w-full text-sm text-slate-300"
+          className="mt-4 w-full text-sm text-neutral-500"
         >
           {mode === "criar" ? "Já tenho conta" : "Ainda não tenho conta"}
         </button>
