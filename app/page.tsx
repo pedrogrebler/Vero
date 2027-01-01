@@ -147,6 +147,9 @@ export default function Home() {
             <p className="mx-auto mt-5 max-w-xl text-base text-neutral-600 sm:text-lg">
               O Saldo Direto complementa seu ERP de forma automática. Os números vêm do banco, sem intervenção humana e sem erro de digitação.
             </p>
+            <p className="mx-auto mt-3 max-w-xl text-base text-neutral-600 sm:text-lg">
+              Sem senha. O acesso chega no seu e-mail e o link abre o painel.
+            </p>
             <a href="/entrar" className="mt-8 inline-flex rounded-full bg-[#14201a] px-8 py-3.5 text-base font-semibold text-white">
               Começar agora
             </a>
@@ -288,6 +291,7 @@ export default function Home() {
         <h2 className="text-3xl font-medium tracking-tight">Perguntas frequentes</h2>
         <div className="mt-6 space-y-3">
           {[
+            ["Preciso criar uma senha?", "Não. Informe o e-mail. Chega um link e ele abre o painel."],
             ["O Saldo Direto substitui meu ERP?", "Não. Ele complementa. O ERP continua com notas, estoque e contas. O Saldo Direto mostra o caixa real, vindo direto do banco, sem você digitar nada."],
             ["Preciso lançar contas a pagar e a receber?", "Não. O caixa mostrado vem das movimentações do banco."],
             ["O produto mexe no meu dinheiro?", "Não. A conexão é só de leitura."],
