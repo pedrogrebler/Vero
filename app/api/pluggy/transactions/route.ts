@@ -6,6 +6,7 @@ type PluggyAccount = {
   balance: number;
   type: string;
   subtype?: string;
+  number?: string;
   bankData?: {
     automaticallyInvestedBalance?: number | null;
   };
@@ -81,6 +82,7 @@ export async function GET(request: NextRequest) {
       subtype: account.subtype ?? "",
       automaticInvestment: account.bankData?.automaticallyInvestedBalance ?? null,
       autoIncludedInBalance,
+      number: account.number ?? "",
     }));
     const transactions = [];
 
@@ -113,6 +115,7 @@ export async function GET(request: NextRequest) {
         accountName: account.name,
         accountType: account.type,
         accountSubtype: account.subtype,
+        accountNumber: account.number ?? "",
         amount: transaction.type === "DEBIT" ? -absolute : absolute,
       });
     }

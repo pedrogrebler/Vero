@@ -38,6 +38,7 @@ type Movement = {
 
 type Projection = { days: number; balance: number };
 type BankOption = { itemId: string; name: string; status: string };
+type Snapshot = { created_at: string; cash_balance: number; item_id: string };
 
 function money(value: number) {
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -49,6 +50,24 @@ function isChecking(account: Account) {
 
 function place(bankName?: string, number?: string) {
   return [bankName, number].filter(Boolean).join(" · ");
+}
+
+function dayKey(iso: string) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(iso));
+}
+
+function dayLabel(key: string) {
+  const [year, month, day] = key.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 function buildProjection(checking: Account[], list: Movement[]): Projection[] {
@@ -112,13 +131,28 @@ export default function Painel() {
   const [movements, setMovements] = useState<Movement[]>([]);
   const [shown, setShown] = useState<number | "todas">(10);
   const [updatedAt, setUpdatedAt] = useState("");
-  const [savedAt, setSavedAt] = useState("");
   const [error, setError] = useState("");
-  const [savedCash, setSavedCash] = useState<number | null>(null);
+  const [passkeyMessage, setPasskeyMessage] = useState("");
+  const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
 
   const limit = plan === "pro" ? 3 : 1;
   const includedIds = itemIds.slice(0, limit);
   const visibleBanks = banks.filter((bank) => includedIds.includes(bank.itemId));
+
+  async function loadSnapshots(currentUserId: string) {
+    const supabase = createClient();
+    const { data: snaps, error: snapError } = await supabase
+      .from("cash_snapshots")
+      .select("created_at, cash_balance, item_id")
+      .eq("user_id", currentUserId)
+      .order("created_at", { ascending: false })
+      .limit(1000);
+    if (snapError) {
+      setError(snapError.message);
+      return;
+    }
+    setSnapshots(snaps ?? []);
+  }
 
   async function saveConnection(currentUserId: string, nextItemId: string) {
     const supabase = createClient();
@@ -141,11 +175,7 @@ export default function Painel() {
       card_balance: cards.length > 0 ? card : null,
       item_status: status,
     });
-    if (saveError) {
-      setError(saveError.message);
-      return;
-    }
-    setSavedAt(new Date().toISOString());
+    if (saveError) setError(saveError.message);
   }
 
   async function loadBanks(ids: string[], currentUserId = "", shouldSave = false) {
@@ -171,6 +201,8 @@ export default function Painel() {
       nextMovements.push(...(data.transactions ?? []).map((movement: Movement) => ({ ...movement, bankName, itemId: id })));
       if (shouldSave && currentUserId) await saveSnapshot(currentUserId, id, accountsForItem, status);
     }
+
+    if (shouldSave && currentUserId) await loadSnapshots(currentUserId);
 
     if (nextAccounts.length === 0 && problems.length > 0) {
       setError(problems[0]);
@@ -204,22 +236,7 @@ export default function Painel() {
       setEmail(data.user.email ?? "");
       setUserId(data.user.id);
       setPlan(data.user.user_metadata?.plan === "pro" ? "pro" : "essencial");
-
-      const { data: snaps } = await supabase
-        .from("cash_snapshots")
-        .select("created_at, cash_balance, item_id")
-        .eq("user_id", data.user.id)
-        .order("created_at", { ascending: false })
-        .limit(100);
-      const latest = new Map<string, { created_at: string; cash_balance: number }>();
-      for (const snap of snaps ?? []) {
-        if (!latest.has(snap.item_id)) latest.set(snap.item_id, snap);
-      }
-      if (latest.size > 0) {
-        const values = [...latest.values()];
-        setSavedCash(values.reduce((sum, snap) => sum + Number(snap.cash_balance), 0));
-        setSavedAt(values.map((snap) => snap.created_at).sort().at(-1) ?? "");
-      }
+      await loadSnapshots(data.user.id);
 
       const { data: rows, error: readError } = await supabase
         .from("bank_connections")
@@ -247,6 +264,18 @@ export default function Painel() {
     const timer = window.setInterval(() => loadBanks(itemIds), 5 * 60 * 1000);
     return () => window.clearInterval(timer);
   }, [itemIds]);
+
+  async function criarPasskey() {
+    setPasskeyMessage("");
+    setError("");
+    const supabase = createClient();
+    const { error: passkeyError } = await supabase.auth.registerPasskey();
+    if (passkeyError) {
+      setError(passkeyError.message);
+      return;
+    }
+    setPasskeyMessage("Chave de acesso criada neste aparelho. Na próxima vez, use o botão da tela de entrada.");
+  }
 
   async function connectBank() {
     if (itemIds.length >= limit) {
@@ -292,14 +321,38 @@ export default function Painel() {
     setSelected((current) => current.filter((item) => item !== id));
     setAccounts((current) => current.filter((account) => account.itemId !== id));
     setMovements((current) => current.filter((movement) => movement.itemId !== id));
-    if (next.length === 0) {
-      localStorage.removeItem("vero_item_id");
-      setSavedCash(null);
-      setSavedAt("");
-    } else {
-      localStorage.setItem("vero_item_id", next[next.length - 1]);
-    }
+    setSnapshots((current) => current.filter((snap) => snap.item_id !== id));
+    if (next.length === 0) localStorage.removeItem("vero_item_id");
+    else localStorage.setItem("vero_item_id", next[next.length - 1]);
   }
+
+  const historyIds = includedIds.filter((id) => selected.includes(id));
+  const savedByItem = new Map<string, number>();
+  for (const snap of snapshots) {
+    if (savedByItem.has(snap.item_id) || !includedIds.includes(snap.item_id)) continue;
+    savedByItem.set(snap.item_id, Number(snap.cash_balance));
+  }
+  const savedCash = savedByItem.size > 0 ? [...savedByItem.values()].reduce((sum, value) => sum + value, 0) : null;
+
+  const byDay = new Map<string, Map<string, { at: string; cash: number }>>();
+  for (const snap of snapshots) {
+    if (!historyIds.includes(snap.item_id)) continue;
+    const day = dayKey(snap.created_at);
+    const banksOnDay = byDay.get(day) ?? new Map<string, { at: string; cash: number }>();
+    const current = banksOnDay.get(snap.item_id);
+    if (!current || snap.created_at > current.at) {
+      banksOnDay.set(snap.item_id, { at: snap.created_at, cash: Number(snap.cash_balance) });
+    }
+    byDay.set(day, banksOnDay);
+  }
+  const history = [...byDay.entries()]
+    .filter(([, banksOnDay]) => banksOnDay.size === historyIds.length)
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .slice(0, 30)
+    .map(([day, banksOnDay]) => ({
+      day,
+      total: [...banksOnDay.values()].reduce((sum, item) => sum + item.cash, 0),
+    }));
 
   const visibleAccounts = accounts.filter((account) => includedIds.includes(account.itemId ?? "") && selected.includes(account.itemId ?? ""));
   const visibleMovements = movements.filter((movement) => includedIds.includes(movement.itemId ?? "") && selected.includes(movement.itemId ?? ""));
@@ -315,10 +368,14 @@ export default function Painel() {
 
   return (
     <main className="min-h-screen bg-[#f6f5f1] px-6 py-10 text-[#14201a]">
-      <div className="mx-auto flex max-w-5xl items-center justify-between">
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-4">
         <p className="text-sm text-neutral-500">{email}</p>
-        <button onClick={logout} className="text-sm text-neutral-500">Sair</button>
+        <div className="flex items-center gap-4">
+          <button onClick={criarPasskey} className="text-sm text-neutral-500">Criar chave de acesso</button>
+          <button onClick={logout} className="text-sm text-neutral-500">Sair</button>
+        </div>
       </div>
+      {passkeyMessage ? <p className="mx-auto mt-3 max-w-5xl text-sm text-emerald-700">{passkeyMessage}</p> : null}
 
       <section className="mx-auto mt-16 max-w-3xl rounded-3xl border border-black/5 bg-white p-10">
         <p className="text-sm font-medium uppercase tracking-widest text-emerald-700">Caixa</p>
@@ -331,6 +388,11 @@ export default function Painel() {
         <p className="mt-4 text-sm text-neutral-500">
           {plan === "pro" ? "Plano Pro · até 3 bancos" : "Plano Essencial · 1 banco"}
         </p>
+        {updatedAt ? (
+          <p className="mt-2 text-sm text-neutral-500">
+            Atualizado em {new Date(updatedAt).toLocaleString("pt-BR")}. A página confere o banco a cada 5 minutos.
+          </p>
+        ) : null}
 
         {visibleBanks.length > 0 ? (
           <div className="mt-6 flex flex-wrap gap-2 text-sm">
@@ -425,6 +487,23 @@ export default function Painel() {
                 <div key={item.days} className="rounded-2xl border border-black/5 px-4 py-3">
                   <p className="text-sm text-neutral-500">Em {item.days} dias</p>
                   <p className="mt-1 text-lg">{money(item.balance)}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {history.length > 0 ? (
+          <div className="mt-8">
+            <h2 className="text-lg font-medium">Saldo por dia</h2>
+            <p className="mt-2 text-sm text-neutral-500">
+              Um valor por dia, a última gravação daquele dia. Às 8h o saldo entra mesmo com o painel fechado. Vale para os dois planos.
+            </p>
+            <div className="mt-4 space-y-2">
+              {history.map((item) => (
+                <div key={item.day} className="flex items-center justify-between rounded-2xl border border-black/5 px-4 py-3 text-sm">
+                  <p>{dayLabel(item.day)}</p>
+                  <p>{money(item.total)}</p>
                 </div>
               ))}
             </div>
